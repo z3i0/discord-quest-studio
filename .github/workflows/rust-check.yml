@@ -77,21 +77,39 @@ jobs:
           key: ${{ runner.os }}-cargo-index-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-index-
 
-      - name: Get Game List
+      - name: Get Compact Game List
         shell: bash
         env:
           GAME_LIST_URL: ${{ secrets.GAME_LIST_URL }}
         run: |
+          mkdir -p src-tauri/resources
           URL="${GAME_LIST_URL:-https://discord.com/api/v10/applications/detectable}"
-          curl -L -o src/assets/gamelist.json "$URL"
-          if [ ! -f src/assets/gamelist.json ]; then
-            echo "Failed to download game list"
-            exit 1
-          fi
-          if [ ! -s src/assets/gamelist.json ]; then
-            echo "Game list is empty"
-            exit 1
-          fi
+          curl -fL -o raw-gamelist.json "$URL"
+          node -e '
+            const fs = require("fs");
+            const raw = JSON.parse(fs.readFileSync("raw-gamelist.json", "utf8"));
+            const slim = raw
+              .filter((g) => g && g.id && g.name)
+              .map((g) => ({
+                id: String(g.id),
+                name: g.name,
+                aliases: Array.isArray(g.aliases) ? g.aliases : [],
+                executables: (Array.isArray(g.executables) ? g.executables : [])
+                  .filter((e) => e && e.name)
+                  .map((e) => ({
+                    is_launcher: Boolean(e.is_launcher),
+                    name: e.name,
+                    os: e.os || "",
+                  })),
+              }));
+            if (slim.length === 0) {
+              console.error("Compact game list is empty");
+              process.exit(1);
+            }
+            fs.writeFileSync("src-tauri/resources/gamelist.json", JSON.stringify(slim));
+            console.log("Wrote", slim.length, "compact games");
+          '
+          rm -f raw-gamelist.json
 
       - name: Build and sync platform dummy runner
         run: node scripts/sync-runner.mjs

@@ -7,11 +7,29 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{path::BaseDirectory, AppHandle, Emitter, Listener, Manager};
 
+mod catalog;
 mod rpc;
 mod runner;
 
 // Global static instance of the Discord client (legacy Playground RPC)
 static DISCORD_CLIENT: OnceCell<Mutex<Option<rpc::Client>>> = OnceCell::new();
+static DISCORD_RPC_LISTENERS: OnceCell<Mutex<Vec<tauri::EventId>>> = OnceCell::new();
+static SHARED_HTTP_CLIENT: OnceCell<tauri_plugin_http::reqwest::Client> = OnceCell::new();
+
+fn get_discord_rpc_listeners() -> &'static Mutex<Vec<tauri::EventId>> {
+    DISCORD_RPC_LISTENERS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn get_shared_http_client() -> Result<&'static tauri_plugin_http::reqwest::Client, String> {
+    SHARED_HTTP_CLIENT
+        .get_or_try_init(|| {
+            tauri_plugin_http::reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(15))
+                .redirect(tauri_plugin_http::reqwest::redirect::Policy::limited(5))
+                .build()
+        })
+        .map_err(|e| format!("Failed to build HTTP client: {}", e))
+}
 
 struct CustomRpcSession {
     app_id: u64,
@@ -468,6 +486,13 @@ fn connect_to_discord_rpc_3(handle: AppHandle, activity_json: String, action: St
         // MutexGuard is dropped here at the end of scope
     };
 
+    // Remove any previously registered disconnect listeners to prevent listener leaks
+    if let Ok(mut listeners) = get_discord_rpc_listeners().lock() {
+        for id in listeners.drain(..) {
+            app.unlisten(id);
+        }
+    }
+
     let task = tauri::async_runtime::spawn(async move {
         handle
             .emit(event_connecting, connecting_payload)
@@ -496,28 +521,31 @@ fn connect_to_discord_rpc_3(handle: AppHandle, activity_json: String, action: St
                 eprintln!("Failed to emit event: {}", e);
             });
 
-        handle.listen(event_disconnect, move |_| {
+        let inner_id = handle.listen(event_disconnect, move |_| {
             println!("Disconnecting from Discord RPC inner");
             let _disconnect_task = tauri::async_runtime::spawn(async move {
                 let client_option = {
                     let mut client_guard = get_discord_client().lock().unwrap();
-                    // Take the client out, leaving None in its place
                     client_guard.take()
-                    // MutexGuard is dropped here at the end of scope
                 };
                 if let Some(client) = client_option {
                     client.discord.disconnect().await;
                     println!("Disconnected from Discord RPC inner");
                 }
             });
-            // disconnect_task.abort();
         });
+        if let Ok(mut listeners) = get_discord_rpc_listeners().lock() {
+            listeners.push(inner_id);
+        }
     });
 
-    app.listen(event_disconnect, move |_| {
+    let outer_id = app.listen(event_disconnect, move |_| {
         println!("Disconnecting from Discord RPC...");
         task.abort();
     });
+    if let Ok(mut listeners) = get_discord_rpc_listeners().lock() {
+        listeners.push(outer_id);
+    }
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -691,18 +719,27 @@ async fn validate_discord_image_url(url: String) -> Result<ImageValidationResult
         }
     };
 
-    let client = tauri_plugin_http::reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(8))
-        .redirect(tauri_plugin_http::reqwest::redirect::Policy::limited(5))
-        .user_agent("Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)")
-        .build()
-        .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
+    let client = get_shared_http_client()?;
 
     // Try HEAD first; fall back to lightweight ranged GET if server rejects HEAD
-    let response = match client.head(&clean_url).send().await {
+    let response = match client
+        .head(&clean_url)
+        .timeout(std::time::Duration::from_secs(8))
+        .header(
+            tauri_plugin_http::reqwest::header::USER_AGENT,
+            "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+        )
+        .send()
+        .await
+    {
         Ok(res) if res.status().is_success() => res,
         _ => match client
             .get(&clean_url)
+            .timeout(std::time::Duration::from_secs(8))
+            .header(
+                tauri_plugin_http::reqwest::header::USER_AGENT,
+                "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+            )
             .header("Range", "bytes=0-4095")
             .send()
             .await
@@ -1062,6 +1099,12 @@ async fn upload_activity_image(file_path: String) -> Result<String, String> {
     Err(format!("All image hosts failed: {}", errors.join(" | ")))
 }
 
+#[derive(serde::Serialize)]
+struct CatalogLoadResult {
+    count: usize,
+    source: String,
+}
+
 fn gamelist_cache_path(handle: &AppHandle) -> Option<PathBuf> {
     handle
         .path()
@@ -1070,20 +1113,39 @@ fn gamelist_cache_path(handle: &AppHandle) -> Option<PathBuf> {
         .map(|dir| dir.join("gamelist-cache.json"))
 }
 
-fn save_gamelist_cache(handle: &AppHandle, body: &str) {
+fn save_compact_gamelist_cache(handle: &AppHandle, games: &[catalog::CatalogGame]) {
     if let Some(cache_path) = gamelist_cache_path(handle) {
         if let Some(parent) = cache_path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let _ = fs::write(cache_path, body);
+        if let Ok(compact_json) = serde_json::to_vec(games) {
+            let _ = fs::write(cache_path, compact_json);
+        }
     }
 }
 
-async fn fetch_gamelist_url(handle: &AppHandle, url: &str) -> Result<tauri::ipc::Response, String> {
-    let client = tauri_plugin_http::reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
+fn resolve_bundled_gamelist_path(handle: &AppHandle) -> Option<PathBuf> {
+    if let Ok(path) = handle
+        .path()
+        .resolve("resources/gamelist.json", BaseDirectory::Resource)
+    {
+        if path.exists() {
+            return Some(path);
+        }
+    }
+    let dev_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/gamelist.json");
+    if dev_path.exists() {
+        return Some(dev_path);
+    }
+    None
+}
+
+async fn fetch_and_store_gamelist(
+    handle: &AppHandle,
+    url: &str,
+    source_label: &str,
+) -> Result<CatalogLoadResult, String> {
+    let client = get_shared_http_client()?;
 
     let res = client
         .get(url)
@@ -1100,8 +1162,93 @@ async fn fetch_gamelist_url(handle: &AppHandle, url: &str) -> Result<tauri::ipc:
         .await
         .map_err(|e| format!("Failed to read response body: {}", e))?;
 
-    save_gamelist_cache(handle, &text);
-    Ok(tauri::ipc::Response::new(text))
+    // Parse into compact structs immediately and drop the raw ~18MB response string
+    let games = catalog::parse_compact_games(&text)?;
+    drop(text);
+
+    save_compact_gamelist_cache(handle, &games);
+    let count = catalog::replace_catalog(games);
+
+    Ok(CatalogLoadResult {
+        count,
+        source: source_label.to_string(),
+    })
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn init_gamelist(handle: AppHandle) -> Result<CatalogLoadResult, String> {
+    let existing = catalog::catalog_count();
+    if existing > 0 {
+        return Ok(CatalogLoadResult {
+            count: existing,
+            source: "memory".to_string(),
+        });
+    }
+
+    if let Some(cache_path) = gamelist_cache_path(&handle) {
+        if cache_path.exists() {
+            if let Ok(raw) = fs::read_to_string(&cache_path) {
+                let raw_len = raw.len();
+                if let Ok(games) = catalog::parse_compact_games(&raw) {
+                    drop(raw);
+                    // Automatically compact legacy ~18MB cache files on disk
+                    if raw_len > 5 * 1024 * 1024 {
+                        save_compact_gamelist_cache(&handle, &games);
+                    }
+                    let count = catalog::replace_catalog(games);
+                    return Ok(CatalogLoadResult {
+                        count,
+                        source: "cache".to_string(),
+                    });
+                }
+            }
+        }
+    }
+
+    let bundled_path = resolve_bundled_gamelist_path(&handle)
+        .ok_or_else(|| "Bundled game catalog resource not found".to_string())?;
+
+    let raw = fs::read_to_string(&bundled_path)
+        .map_err(|e| format!("Failed to read bundled game catalog: {}", e))?;
+    let games = catalog::parse_compact_games(&raw)?;
+    drop(raw);
+
+    let count = catalog::replace_catalog(games);
+    Ok(CatalogLoadResult {
+        count,
+        source: "bundled".to_string(),
+    })
+}
+
+#[tauri::command(rename_all = "snake_case")]
+async fn refresh_gamelist(
+    handle: AppHandle,
+    source: String,
+) -> Result<CatalogLoadResult, String> {
+    match source.as_str() {
+        "discord" => {
+            fetch_and_store_gamelist(
+                &handle,
+                "https://discord.com/api/applications/detectable",
+                "discord",
+            )
+            .await
+        }
+        _ => {
+            fetch_and_store_gamelist(
+                &handle,
+                "https://markterence.github.io/discord-quest-completer/detectable.json",
+                "mirror",
+            )
+            .await
+        }
+    }
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn search_games(query: String, limit: Option<usize>) -> Vec<catalog::CatalogGame> {
+    let capped_limit = limit.unwrap_or(12).min(50);
+    catalog::search_games(&query, capped_limit)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -1141,29 +1288,6 @@ async fn clear_dummy_games(handle: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command(rename_all = "snake_case")]
-async fn load_cached_gamelist(handle: AppHandle) -> Result<tauri::ipc::Response, String> {
-    let cache_path = gamelist_cache_path(&handle)
-        .ok_or_else(|| "Unable to resolve app local data directory".to_string())?;
-    let content = fs::read_to_string(&cache_path)
-        .map_err(|e| format!("No cached game list available: {}", e))?;
-    Ok(tauri::ipc::Response::new(content))
-}
-
-#[tauri::command(rename_all = "snake_case")]
-async fn fetch_gamelist_gh_mirror(handle: AppHandle) -> Result<tauri::ipc::Response, String> {
-    fetch_gamelist_url(
-        &handle,
-        "https://markterence.github.io/discord-quest-completer/detectable.json",
-    )
-    .await
-}
-
-#[tauri::command(rename_all = "snake_case")]
-async fn fetch_gamelist_from_discord(handle: AppHandle) -> Result<tauri::ipc::Response, String> {
-    fetch_gamelist_url(&handle, "https://discord.com/api/applications/detectable").await
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1186,9 +1310,9 @@ pub fn run() {
             get_storage_info,
             clear_gamelist_cache,
             clear_dummy_games,
-            load_cached_gamelist,
-            fetch_gamelist_gh_mirror,
-            fetch_gamelist_from_discord
+            init_gamelist,
+            refresh_gamelist,
+            search_games
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

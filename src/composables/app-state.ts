@@ -72,12 +72,14 @@ export const useGlobalState = createGlobalState(() => {
     activeGameName.value = name;
   }
 
+  const MAX_LOG_ENTRIES = 200;
+
   function addLog(type: string | 'info' | 'error' | 'warning' | 'debug', newLog?: string) {
     if (!newLog) {
       newLog = type;
       type = 'info';
     }
-    logs.value = [
+    const next = [
       ...logs.value,
       {
         type: type as 'info' | 'error' | 'warning' | 'debug',
@@ -85,6 +87,7 @@ export const useGlobalState = createGlobalState(() => {
         timestamp: new Date(),
       },
     ];
+    logs.value = next.length > MAX_LOG_ENTRIES ? next.slice(next.length - MAX_LOG_ENTRIES) : next;
   }
 
   function clearLogs() {

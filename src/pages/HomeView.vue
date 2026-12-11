@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { computed, provide, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { onClickOutside, refDebounced } from '@vueuse/core';
-import { useFuse } from '@vueuse/integrations/useFuse';
-import type { UseFuseOptions } from '@vueuse/integrations';
 import { invoke } from '@tauri-apps/api/core';
 import { path } from '@tauri-apps/api';
 import { emit } from '@tauri-apps/api/event';
-import Fuse from 'fuse.js';
 import { toast } from 'vue-sonner';
 import {
   ActivityIcon,
@@ -59,7 +56,7 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 
 const {
-  gameDB,
+  gameCount,
   isLoadingBundled,
   isLoadingDiscord,
   isLoadingGH,
@@ -78,8 +75,10 @@ const isConnectedToRPC = ref(false);
 const isConnecting = ref(false);
 
 const searchQuery = shallowRef('');
-const debouncedSearchQuery = refDebounced(searchQuery, 200);
+const debouncedSearchQuery = refDebounced(searchQuery, 150);
 const searchResultsIsOpen = ref(false);
+const searchResults = shallowRef<Game[]>([]);
+let searchRequestSeq = 0;
 
 const currentlyPlaying = ref<string | null>(null);
 
@@ -87,35 +86,30 @@ onClickOutside(searchResultContainerRef, () => {
   searchResultsIsOpen.value = false;
 });
 
-const COPYRIGHT_SYMBOL = '\u00A9';
-const TRADEMARK_SYMBOL = '\u2122';
-const REGISTERED_SYMBOL = '\u00AE';
-const ignoredSymbols = [COPYRIGHT_SYMBOL, TRADEMARK_SYMBOL, REGISTERED_SYMBOL];
-const ignoredSymbolsRegex = new RegExp(`[${ignoredSymbols.join('')}]`, 'g');
-
-const fuseOptions = computed<UseFuseOptions<Game>>(() => ({
-  fuseOptions: {
-    keys: [
-      { name: 'name', weight: 0.7 },
-      { name: 'aliases', weight: 0.2 },
-      { name: 'executables.name', weight: 0.1 },
-    ],
-    getFn: (obj: any, keyPath: string[] | string) => {
-      const value = Fuse.config.getFn(obj, keyPath);
-      return typeof value === 'string'
-        ? value.replace(ignoredSymbolsRegex, '')
-        : value;
-    },
-    isCaseSensitive: false,
-    threshold: 0.45,
-    includeScore: true,
-    includeMatches: false,
+watch(
+  [debouncedSearchQuery, gameCount],
+  async ([query]) => {
+    const trimmed = query.trim();
+    const seq = ++searchRequestSeq;
+    if (!trimmed) {
+      searchResults.value = [];
+      return;
+    }
+    try {
+      const matches = await invoke<Game[]>('search_games', {
+        query: trimmed,
+        limit: 12,
+      });
+      if (seq === searchRequestSeq) {
+        searchResults.value = matches;
+      }
+    } catch {
+      if (seq === searchRequestSeq) {
+        searchResults.value = [];
+      }
+    }
   },
-  resultLimit: 12,
-  matchAllWhenSearchEmpty: false,
-}));
-
-const { results: searchResults } = useFuse(debouncedSearchQuery, gameDB, fuseOptions);
+);
 
 const gameList = ref<Game[]>([]);
 const selectedGameId = ref<string | null | undefined>(null);
@@ -356,8 +350,8 @@ provide<GameActionsProvider>(GameActionsKey, {
           <Spinner />
           Syncing catalog...
         </Badge>
-        <Badge v-else-if="gameDB.length > 0" variant="outline">
-          {{ gameDB.length.toLocaleString() }} games
+        <Badge v-else-if="gameCount > 0" variant="outline">
+          {{ gameCount.toLocaleString() }} games
         </Badge>
 
         <Button
@@ -394,21 +388,21 @@ provide<GameActionsProvider>(GameActionsKey, {
         <ScrollArea class="max-h-80">
           <div v-if="searchResults.length > 0" class="flex flex-col divide-y divide-border">
             <div
-              v-for="result in searchResults"
-              :key="result.item.id"
+              v-for="game in searchResults"
+              :key="game.id"
               class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
             >
               <div class="flex min-w-0 flex-1 flex-col gap-1">
                 <div class="flex items-center gap-2">
                   <span class="truncate text-sm font-medium text-foreground">
-                    {{ result.item.name }}
+                    {{ game.name }}
                   </span>
                   <Badge variant="secondary" class="shrink-0 text-[11px]">
-                    {{ result.item.executables.length }} exe
+                    {{ game.executables.length }} exe
                   </Badge>
                 </div>
                 <span class="font-mono text-xs text-muted-foreground">
-                  ID: {{ result.item.id }}
+                  ID: {{ game.id }}
                 </span>
               </div>
 
@@ -416,7 +410,7 @@ provide<GameActionsProvider>(GameActionsKey, {
                 size="sm"
                 variant="secondary"
                 class="shrink-0"
-                @click="addGameToList(result.item)"
+                @click="addGameToList(game)"
               >
                 <PlusIcon data-icon="inline-start" />
                 Add

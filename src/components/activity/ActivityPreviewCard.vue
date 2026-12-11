@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import {
   ClockIcon,
   ExternalLinkIcon,
@@ -11,6 +11,7 @@ import {
   TvIcon,
   UsersIcon,
 } from '@lucide/vue';
+import { Pages, useGlobalState } from '@/composables/app-state';
 import {
   ActivityKind,
   getActivityKindPrefix,
@@ -27,19 +28,37 @@ const props = defineProps<{
   rpcStatus: CustomActivityRpcStatus;
 }>();
 
+const { page } = useGlobalState();
 const tick = ref(0);
 const largeImgBroken = ref(false);
 const smallImgBroken = ref(false);
 let timerId: ReturnType<typeof setInterval> | null = null;
 
-onMounted(() => {
-  timerId = setInterval(() => {
-    tick.value += 1;
-  }, 1000);
-});
+function stopTimer() {
+  if (timerId !== null) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+watch(
+  [() => page.value === Pages.ACTIVITY, () => props.config.timestampMode !== 'none'],
+  ([isVisible, needsTimer]) => {
+    if (isVisible && needsTimer) {
+      if (timerId === null) {
+        timerId = setInterval(() => {
+          tick.value += 1;
+        }, 1000);
+      }
+    } else {
+      stopTimer();
+    }
+  },
+  { immediate: true },
+);
 
 onBeforeUnmount(() => {
-  if (timerId) clearInterval(timerId);
+  stopTimer();
 });
 
 watch(

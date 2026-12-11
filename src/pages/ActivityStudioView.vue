@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { refDebounced } from '@vueuse/core';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import { toast } from 'vue-sonner';
@@ -322,35 +323,50 @@ const POPULAR_APPS: Array<{ id: string; name: string }> = [
   { id: '363445589247131668', name: 'Roblox' },
 ];
 
-const catalogSearch = ref('');
-const catalogApps = ref<Array<{ id: string; name: string }>>([]);
-const isCatalogLoaded = ref(false);
+const catalogSearch = shallowRef('');
+const debouncedCatalogSearch = refDebounced(catalogSearch, 150);
+const catalogResults = shallowRef<Array<{ id: string; name: string }>>([]);
+let catalogSearchSeq = 0;
 
 async function ensureCatalogLoaded() {
-  if (isCatalogLoaded.value) return;
   try {
-    const bundled = await import('@/assets/gamelist.json').then((res) => res.default as Game[]);
-    catalogApps.value = bundled
-      .filter((g) => g.id && g.name)
-      .map((g) => ({ id: String(g.id), name: g.name }));
-    isCatalogLoaded.value = true;
+    await invoke('init_gamelist');
   } catch {
     // Fallback to popular apps only
   }
 }
 
-const catalogResults = computed(() => {
-  const q = catalogSearch.value.trim().toLowerCase();
-  if (!q) return [];
-  const source = catalogApps.value.length > 0 ? catalogApps.value : POPULAR_APPS;
-  const matches: Array<{ id: string; name: string }> = [];
-  for (const app of source) {
-    if (app.name.toLowerCase().includes(q) || app.id.includes(q)) {
-      matches.push(app);
-      if (matches.length >= 6) break;
+watch(debouncedCatalogSearch, async (rawQuery) => {
+  const q = rawQuery.trim();
+  const seq = ++catalogSearchSeq;
+  if (!q) {
+    catalogResults.value = [];
+    return;
+  }
+
+  try {
+    const matches = await invoke<Game[]>('search_games', {
+      query: q,
+      limit: 6,
+    });
+    if (seq === catalogSearchSeq) {
+      if (matches.length > 0) {
+        catalogResults.value = matches.map((g) => ({ id: String(g.id), name: g.name }));
+      } else {
+        const lower = q.toLowerCase();
+        catalogResults.value = POPULAR_APPS.filter(
+          (app) => app.name.toLowerCase().includes(lower) || app.id.includes(lower),
+        ).slice(0, 6);
+      }
+    }
+  } catch {
+    if (seq === catalogSearchSeq) {
+      const lower = q.toLowerCase();
+      catalogResults.value = POPULAR_APPS.filter(
+        (app) => app.name.toLowerCase().includes(lower) || app.id.includes(lower),
+      ).slice(0, 6);
     }
   }
-  return matches;
 });
 
 function selectCatalogApp(app: { id: string; name: string }) {
