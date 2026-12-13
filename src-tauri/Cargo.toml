@@ -1,6 +1,6 @@
 [package]
 name = "discord-quest-completer"
-version = "1.0.2"
+version = "1.0.3"
 description = "A Tauri App"
 authors = ["z3i0"]
 edition = "2021"
