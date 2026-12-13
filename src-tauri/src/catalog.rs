@@ -80,6 +80,7 @@ pub fn catalog_count() -> usize {
     catalog_lock().read().map(|g| g.len()).unwrap_or(0)
 }
 
+#[cfg(any(target_os = "windows", test))]
 pub fn get_game_icon_hash(app_id: &str) -> Option<String> {
     let guard = catalog_lock().read().ok()?;
     guard
