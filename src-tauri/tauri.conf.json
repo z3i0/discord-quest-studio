@@ -48,6 +48,9 @@
   },
   "plugins": {
     "updater": {
+      "windows": {
+        "installMode": "passive"
+      },
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI2QjlGRkM2NTYzQkNEREMKUldUY3pUdFd4dis1Sm42VHdEeW81ZVJPdGlKMFZPVHBHSlhOTTJmWHIvSzBhZE5Ia24vNE80K3EK",
       "endpoints": [
         "https://github.com/z3i0/discord-quest-studio/releases/latest/download/latest.json"

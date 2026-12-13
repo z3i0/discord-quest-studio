@@ -32,7 +32,7 @@ Discord Quest Studio lets you complete Discord Quests and customize your Discord
 
 Download the pre-built package for your OS from the [**Releases**](https://github.com/z3i0/discord-quest-studio/releases/latest) page:
 
-- **Windows:** Run the `.exe` (NSIS) or `.msi` installer (requires [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2), preinstalled on Windows 11).
+- **Windows:** Run the `.exe` installer (requires [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2), preinstalled on Windows 11).
 - **macOS:** Open the `.dmg` (Apple Silicon & Intel) and drag **Discord Quest Studio** to Applications.
 - **Linux (AppImage):**
   ```bash
