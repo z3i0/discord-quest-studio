@@ -56,16 +56,17 @@ If you are running **Linux** and installed Discord via **Snap** (common on Ubunt
 
 - **AppImage:**
   ```bash
-  chmod +x Discord-Quest-Studio*.AppImage
-  ./Discord-Quest-Studio*.AppImage
+  chmod +x Discord.Quest.Studio*.AppImage
+  ./Discord.Quest.Studio*.AppImage
   ```
+  > On Ubuntu 22.04 / 24.04 where `libfuse2` is not installed by default, either run `./Discord.Quest.Studio*.AppImage --appimage-extract-and-run` or install `sudo apt install libfuse2` (`libfuse2t64` on Ubuntu 24.04+).
 - **Debian / Ubuntu (`.deb`):**
   ```bash
-  sudo apt install ./discord-quest-completer*.deb
+  sudo apt install ./Discord.Quest.Studio*.deb
   ```
 - **Fedora / RHEL (`.rpm`):**
   ```bash
-  sudo dnf install ./discord-quest-completer*.rpm
+  sudo dnf install ./Discord.Quest.Studio*.rpm
   ```
 
 ### 2. Allow Discord (Snap) to Detect Running Games
