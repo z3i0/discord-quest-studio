@@ -90,6 +90,7 @@ jobs:
               .map((g) => ({
                 id: String(g.id),
                 name: g.name,
+                ...(g.icon_hash ? { icon_hash: g.icon_hash } : {}),
                 aliases: Array.isArray(g.aliases) ? g.aliases : [],
                 executables: (Array.isArray(g.executables) ? g.executables : [])
                   .filter((e) => e && e.name)

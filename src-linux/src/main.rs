@@ -15,7 +15,7 @@ struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            title: "Discord Quest Completer".to_string(),
+            title: "Discord Quest Studio".to_string(),
             start_hidden: false,
         }
     }

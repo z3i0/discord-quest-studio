@@ -13,6 +13,7 @@ export interface Game {
     uid?: string;
     id: string;
     name: string;
+    icon_hash?: string;
     executables: GameExecutable[];
     aliases?: string[];
     themes?: string[];

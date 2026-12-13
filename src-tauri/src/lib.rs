@@ -163,7 +163,7 @@ fn make_macos_app_bundle(
     <key>CFBundleExecutable</key>
     <string>{binary_name}</string>
     <key>CFBundleIdentifier</key>
-    <string>me.markterence.discordquestcompleter.dummy</string>
+    <string>com.z3i0.discordqueststudio.dummy</string>
     <key>CFBundleName</key>
     <string>{display_name}</string>
     <key>CFBundlePackageType</key>
@@ -276,6 +276,161 @@ async fn create_fake_game(
     }
 }
 
+#[cfg(target_os = "windows")]
+const DEFAULT_RUNNER_ICON: &[u8] = include_bytes!("../icons/icon.ico");
+
+#[cfg(any(target_os = "windows", test))]
+fn build_ico_from_png(png_bytes: &[u8]) -> Result<Vec<u8>, String> {
+    const PNG_SIG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+
+    if png_bytes.len() < 24 || png_bytes[..8] != PNG_SIG || &png_bytes[12..16] != b"IHDR" {
+        return Err("Invalid PNG image data".to_string());
+    }
+
+    let width = u32::from_be_bytes([png_bytes[16], png_bytes[17], png_bytes[18], png_bytes[19]]);
+    let height = u32::from_be_bytes([png_bytes[20], png_bytes[21], png_bytes[22], png_bytes[23]]);
+
+    if width == 0 || height == 0 || width > 256 || height > 256 {
+        return Err(format!(
+            "Unsupported PNG dimensions for ICO: {}x{}",
+            width, height
+        ));
+    }
+
+    let image_size = u32::try_from(png_bytes.len())
+        .map_err(|_| "PNG image is too large for ICO".to_string())?;
+
+    let mut ico = Vec::with_capacity(22 + png_bytes.len());
+    // ICONDIR header: reserved=0, type=1 (ICO), count=1
+    ico.extend_from_slice(&[0, 0, 1, 0, 1, 0]);
+    // ICONDIRENTRY (16 bytes)
+    ico.push(if width == 256 { 0 } else { width as u8 });
+    ico.push(if height == 256 { 0 } else { height as u8 });
+    ico.push(0); // bColorCount
+    ico.push(0); // bReserved
+    ico.extend_from_slice(&1u16.to_le_bytes()); // wPlanes
+    ico.extend_from_slice(&32u16.to_le_bytes()); // wBitCount
+    ico.extend_from_slice(&image_size.to_le_bytes()); // dwBytesInRes
+    ico.extend_from_slice(&22u32.to_le_bytes()); // dwImageOffset (6 + 16)
+    ico.extend_from_slice(png_bytes);
+
+    Ok(ico)
+}
+
+#[cfg(target_os = "windows")]
+fn ensure_default_fallback_icon(games_root: &Path) -> Option<PathBuf> {
+    let fallback_path = games_root.join("_default_icon.ico");
+    let has_valid_file = fallback_path.exists()
+        && fs::metadata(&fallback_path)
+            .map(|m| m.len() > 22)
+            .unwrap_or(false);
+    if !has_valid_file {
+        if let Err(e) = fs::create_dir_all(games_root) {
+            eprintln!("Failed to create games root for fallback icon: {}", e);
+            return None;
+        }
+        if let Err(e) = fs::write(&fallback_path, DEFAULT_RUNNER_ICON) {
+            eprintln!("Failed to write fallback runner icon: {}", e);
+            return None;
+        }
+    }
+    Some(fallback_path)
+}
+
+#[cfg(target_os = "windows")]
+async fn fetch_game_icon_hash_from_discord(app_id: i64) -> Option<String> {
+    let client = get_shared_http_client().ok()?;
+    let url = format!("https://discord.com/api/v10/applications/{}/rpc", app_id);
+    let res = client
+        .get(&url)
+        .timeout(std::time::Duration::from_secs(5))
+        .send()
+        .await
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let body = res.text().await.ok()?;
+    let json: serde_json::Value = serde_json::from_str(&body).ok()?;
+    json.get("icon")
+        .and_then(|v| v.as_str())
+        .or_else(|| json.get("cover_image").and_then(|v| v.as_str()))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+#[cfg(target_os = "windows")]
+async fn download_game_icon_png(app_id: i64, icon_hash: &str) -> Result<Vec<u8>, String> {
+    let client = get_shared_http_client()?;
+    let clean_hash = icon_hash.trim();
+
+    for size in [256u16, 128u16] {
+        let url = format!(
+            "https://cdn.discordapp.com/app-icons/{}/{}.png?size={}",
+            app_id, clean_hash, size
+        );
+        let res = client
+            .get(&url)
+            .timeout(std::time::Duration::from_secs(6))
+            .send()
+            .await
+            .map_err(|e| format!("Failed to fetch game icon: {}", e))?;
+
+        if !res.status().is_success() {
+            return Err(format!("Discord CDN returned HTTP {}", res.status()));
+        }
+
+        let bytes = res
+            .bytes()
+            .await
+            .map_err(|e| format!("Failed to read icon bytes: {}", e))?;
+
+        if let Ok(ico) = build_ico_from_png(&bytes) {
+            return Ok(ico);
+        }
+    }
+
+    Err("Downloaded icon PNG could not be converted to ICO".to_string())
+}
+
+#[cfg(target_os = "windows")]
+async fn ensure_game_icon(games_root: &Path, app_id: i64) -> Option<PathBuf> {
+    let icon_path = games_root.join(app_id.to_string()).join("icon.ico");
+    if icon_path.exists()
+        && fs::metadata(&icon_path)
+            .map(|m| m.len() > 22)
+            .unwrap_or(false)
+    {
+        return Some(icon_path);
+    }
+
+    let icon_hash = match catalog::get_game_icon_hash(&app_id.to_string()) {
+        Some(hash) => Some(hash),
+        None => fetch_game_icon_hash_from_discord(app_id).await,
+    };
+
+    if let Some(hash) = icon_hash {
+        match download_game_icon_png(app_id, &hash).await {
+            Ok(ico_bytes) => {
+                if let Some(parent) = icon_path.parent() {
+                    if let Err(e) = fs::create_dir_all(parent) {
+                        eprintln!("Failed to create icon cache dir: {}", e);
+                        return ensure_default_fallback_icon(games_root);
+                    }
+                }
+                match fs::write(&icon_path, ico_bytes) {
+                    Ok(_) => return Some(icon_path),
+                    Err(e) => eprintln!("Failed to write cached game icon: {}", e),
+                }
+            }
+            Err(e) => eprintln!("Could not download icon for app {}: {}", app_id, e),
+        }
+    }
+
+    ensure_default_fallback_icon(games_root)
+}
+
 #[cfg(target_os = "macos")]
 fn launch_macos_app_bundle(app_bundle_path: &Path, title: &str) -> Result<(), String> {
     let mut command = std::process::Command::new("open");
@@ -326,6 +481,10 @@ async fn run_background_process(
     let executable_path = launch_executable_path(&game_folder_path, executable_name);
     
     let mut cmd = std::process::Command::new(&executable_path);
+    #[cfg(target_os = "windows")]
+    if let Some(icon_path) = ensure_game_icon(&games_root, app_id).await {
+        cmd.arg("--icon").arg(icon_path);
+    }
     cmd.args(["--title", name])
        .current_dir(&game_folder_path);
     
@@ -1364,5 +1523,39 @@ mod tests {
         assert_eq!(image_mime_for_extension("webp"), Some("image/webp"));
         assert_eq!(image_mime_for_extension("gif"), Some("image/gif"));
         assert_eq!(image_mime_for_extension("svg"), None);
+    }
+
+    fn fake_png_with_dimensions(width: u32, height: u32) -> Vec<u8> {
+        let mut png = Vec::new();
+        png.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&width.to_be_bytes());
+        png.extend_from_slice(&height.to_be_bytes());
+        png.extend_from_slice(&[8, 6, 0, 0, 0]);
+        png
+    }
+
+    #[test]
+    fn builds_ico_from_128_and_256_pngs() {
+        let png128 = fake_png_with_dimensions(128, 128);
+        let ico128 = build_ico_from_png(&png128).expect("128x128 PNG should convert");
+        assert_eq!(&ico128[0..6], &[0, 0, 1, 0, 1, 0]);
+        assert_eq!(ico128[6], 128);
+        assert_eq!(ico128[7], 128);
+        assert_eq!(&ico128[22..], png128.as_slice());
+
+        let png256 = fake_png_with_dimensions(256, 256);
+        let ico256 = build_ico_from_png(&png256).expect("256x256 PNG should convert");
+        assert_eq!(ico256[6], 0);
+        assert_eq!(ico256[7], 0);
+        assert_eq!(&ico256[22..], png256.as_slice());
+    }
+
+    #[test]
+    fn rejects_invalid_or_oversized_png_for_ico() {
+        assert!(build_ico_from_png(b"not-a-png").is_err());
+        let png512 = fake_png_with_dimensions(512, 512);
+        assert!(build_ico_from_png(&png512).is_err());
     }
 }

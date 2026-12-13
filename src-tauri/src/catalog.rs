@@ -16,6 +16,8 @@ pub struct CatalogExecutable {
 pub struct CatalogGame {
     pub id: String,
     pub name: String,
+    #[serde(default, alias = "icon", skip_serializing_if = "Option::is_none")]
+    pub icon_hash: Option<String>,
     #[serde(default)]
     pub aliases: Vec<String>,
     #[serde(default)]
@@ -46,7 +48,7 @@ fn normalize_text(input: &str) -> String {
 
 /// Parse raw Discord/mirror JSON into compact `CatalogGame` structs,
 /// automatically discarding heavy unused fields (e.g. `third_party_skus`,
-/// `linked_applications`, `themes`, `icon_hash`, `cover_image_hash`).
+/// `linked_applications`, `themes`, `cover_image_hash`).
 pub fn parse_compact_games(raw_json: &str) -> Result<Vec<CatalogGame>, String> {
     let mut games: Vec<CatalogGame> = serde_json::from_str(raw_json)
         .map_err(|e| format!("Failed to parse game catalog JSON: {}", e))?;
@@ -76,6 +78,15 @@ pub fn replace_catalog(games: Vec<CatalogGame>) -> usize {
 
 pub fn catalog_count() -> usize {
     catalog_lock().read().map(|g| g.len()).unwrap_or(0)
+}
+
+pub fn get_game_icon_hash(app_id: &str) -> Option<String> {
+    let guard = catalog_lock().read().ok()?;
+    guard
+        .iter()
+        .find(|g| g.id == app_id)
+        .and_then(|g| g.icon_hash.clone())
+        .filter(|h| !h.trim().is_empty())
 }
 
 fn is_subsequence(needle: &str, haystack: &str) -> bool {
@@ -195,6 +206,7 @@ mod tests {
             {
                 "id": "356875221078245376",
                 "name": "Overwatch®",
+                "icon_hash": "a60bb76ba4d4acafbd4cb9aad6e61739",
                 "aliases": ["OW2"],
                 "cover_image_hash": "unused_hash",
                 "third_party_skus": [{"distributor": "steam", "id": "2357570"}],
@@ -220,6 +232,11 @@ mod tests {
         let games = parse_compact_games(sample_raw_json()).expect("should parse");
         assert_eq!(games.len(), 3);
         assert_eq!(games[0].name, "Overwatch®");
+        assert_eq!(
+            games[0].icon_hash.as_deref(),
+            Some("a60bb76ba4d4acafbd4cb9aad6e61739")
+        );
+        assert_eq!(games[1].icon_hash, None);
         assert_eq!(games[0].executables.len(), 1);
     }
 
@@ -227,6 +244,12 @@ mod tests {
     fn searches_by_name_alias_executable_and_id() {
         let games = parse_compact_games(sample_raw_json()).expect("should parse");
         replace_catalog(games);
+
+        assert_eq!(
+            get_game_icon_hash("356875221078245376").as_deref(),
+            Some("a60bb76ba4d4acafbd4cb9aad6e61739")
+        );
+        assert_eq!(get_game_icon_hash("700136079562375258"), None);
 
         let by_name = search_games("overwatch", 5);
         assert_eq!(by_name.len(), 1);
