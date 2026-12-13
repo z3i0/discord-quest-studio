@@ -320,11 +320,10 @@ fn build_ico_from_png(png_bytes: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(target_os = "windows")]
 fn ensure_default_fallback_icon(games_root: &Path) -> Option<PathBuf> {
     let fallback_path = games_root.join("_default_icon.ico");
-    let has_valid_file = fallback_path.exists()
-        && fs::metadata(&fallback_path)
-            .map(|m| m.len() > 22)
-            .unwrap_or(false);
-    if !has_valid_file {
+    let has_current_file = fs::read(&fallback_path)
+        .map(|bytes| bytes == DEFAULT_RUNNER_ICON)
+        .unwrap_or(false);
+    if !has_current_file {
         if let Err(e) = fs::create_dir_all(games_root) {
             eprintln!("Failed to create games root for fallback icon: {}", e);
             return None;

@@ -3,6 +3,18 @@ use std::path::PathBuf;
 fn main() {
     // Get the target OS
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+
+    for icon_path in [
+        "icons/icon.ico",
+        "icons/icon.png",
+        "icons/32x32.png",
+        "icons/128x128.png",
+        "icons/128x128@2x.png",
+    ] {
+        if std::path::Path::new(icon_path).exists() {
+            println!("cargo:rerun-if-changed={icon_path}");
+        }
+    }
     
     // Build the Tauri application
     tauri_build::build();
