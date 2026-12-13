@@ -2,7 +2,7 @@
 name = "src-darwin"
 version = "0.1.0"
 edition = "2021"
-description = "Minimal macOS dummy game runner for Discord Quest Completer"
+description = "Minimal macOS dummy game runner for Discord Quest Studio"
 
 [[bin]]
 name = "src-darwin"

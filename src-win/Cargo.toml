@@ -9,6 +9,11 @@ cc = "1.0"
 [[bin]]
 name = "src-win"
 path = "src/main.rs"
+test = false
+bench = false
+
+[profile.dev]
+panic = "abort"
 
 [profile.release]
 opt-level = "z"

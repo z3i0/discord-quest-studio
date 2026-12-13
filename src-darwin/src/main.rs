@@ -1,7 +1,8 @@
 use std::env;
-use winit::event::{Event, WindowEvent};
-use winit::event_loop::EventLoop;
-use winit::window::WindowAttributes;
+use winit::application::ApplicationHandler;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::window::{Window, WindowAttributes, WindowId};
 
 #[derive(Debug)]
 struct Config {
@@ -11,7 +12,7 @@ struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            title: "Discord Quest Completer".to_string(),
+            title: "Discord Quest Studio".to_string(),
         }
     }
 }
@@ -40,27 +41,54 @@ fn parse_args() -> Config {
     config
 }
 
+struct DummyApp {
+    config: Config,
+    window: Option<Window>,
+}
+
+impl ApplicationHandler for DummyApp {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+
+        let attrs = WindowAttributes::default()
+            .with_title(&self.config.title)
+            .with_visible(true)
+            .with_resizable(true);
+
+        match event_loop.create_window(attrs) {
+            Ok(window) => {
+                self.window = Some(window);
+            }
+            Err(err) => {
+                eprintln!("Failed to create window: {err}");
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        _window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        if let WindowEvent::CloseRequested = event {
+            event_loop.exit();
+        }
+    }
+}
+
 fn main() {
     let config = parse_args();
     let event_loop = EventLoop::new().expect("Failed to create event loop");
-    let _window = event_loop
-        .create_window(
-            WindowAttributes::default()
-                .with_title(config.title)
-                .with_visible(true)
-                .with_resizable(true),
-        )
-        .expect("Failed to create window");
+    let mut app = DummyApp {
+        config,
+        window: None,
+    };
 
     event_loop
-        .run(move |event, event_loop| {
-            if let Event::WindowEvent {
-                event: WindowEvent::CloseRequested,
-                ..
-            } = event
-            {
-                event_loop.exit();
-            }
-        })
+        .run_app(&mut app)
         .expect("Failed to run event loop");
 }
