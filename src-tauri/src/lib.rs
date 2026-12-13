@@ -1344,43 +1344,39 @@ async fn init_gamelist(handle: AppHandle) -> Result<CatalogLoadResult, String> {
         });
     }
 
-    tauri::async_runtime::spawn_blocking(move || {
-        if let Some(cache_path) = gamelist_cache_path(&handle) {
-            if cache_path.exists() {
-                if let Ok(raw) = fs::read_to_string(&cache_path) {
-                    let raw_len = raw.len();
-                    if let Ok(games) = catalog::parse_compact_games(&raw) {
-                        drop(raw);
-                        // Automatically compact legacy ~18MB cache files on disk
-                        if raw_len > 5 * 1024 * 1024 {
-                            save_compact_gamelist_cache(&handle, &games);
-                        }
-                        let count = catalog::replace_catalog(games);
-                        return Ok(CatalogLoadResult {
-                            count,
-                            source: "cache".to_string(),
-                        });
+    if let Some(cache_path) = gamelist_cache_path(&handle) {
+        if cache_path.exists() {
+            if let Ok(raw) = fs::read_to_string(&cache_path) {
+                let raw_len = raw.len();
+                if let Ok(games) = catalog::parse_compact_games(&raw) {
+                    drop(raw);
+                    // Automatically compact legacy ~18MB cache files on disk
+                    if raw_len > 5 * 1024 * 1024 {
+                        save_compact_gamelist_cache(&handle, &games);
                     }
+                    let count = catalog::replace_catalog(games);
+                    return Ok(CatalogLoadResult {
+                        count,
+                        source: "cache".to_string(),
+                    });
                 }
             }
         }
+    }
 
-        let bundled_path = resolve_bundled_gamelist_path(&handle)
-            .ok_or_else(|| "Bundled game catalog resource not found".to_string())?;
+    let bundled_path = resolve_bundled_gamelist_path(&handle)
+        .ok_or_else(|| "Bundled game catalog resource not found".to_string())?;
 
-        let raw = fs::read_to_string(&bundled_path)
-            .map_err(|e| format!("Failed to read bundled game catalog: {}", e))?;
-        let games = catalog::parse_compact_games(&raw)?;
-        drop(raw);
+    let raw = fs::read_to_string(&bundled_path)
+        .map_err(|e| format!("Failed to read bundled game catalog: {}", e))?;
+    let games = catalog::parse_compact_games(&raw)?;
+    drop(raw);
 
-        let count = catalog::replace_catalog(games);
-        Ok(CatalogLoadResult {
-            count,
-            source: "bundled".to_string(),
-        })
+    let count = catalog::replace_catalog(games);
+    Ok(CatalogLoadResult {
+        count,
+        source: "bundled".to_string(),
     })
-    .await
-    .map_err(|e| format!("Failed to join catalog init task: {}", e))?
 }
 
 #[tauri::command(rename_all = "snake_case")]
