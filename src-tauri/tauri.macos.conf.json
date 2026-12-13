@@ -1,7 +1,8 @@
 {
   "bundle": {
     "resources": {
-      "resources/src-darwin": "data/src-darwin"
+      "resources/src-darwin": "data/src-darwin",
+      "resources/gamelist.json": "resources/gamelist.json"
     }
   }
 }

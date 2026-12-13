@@ -1,7 +1,8 @@
 {
   "bundle": {
     "resources": {
-      "resources/src-win.exe": "data/src-win.exe"
+      "resources/src-win.exe": "data/src-win.exe",
+      "resources/gamelist.json": "resources/gamelist.json"
     }
   }
 }

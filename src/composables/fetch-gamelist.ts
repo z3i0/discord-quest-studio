@@ -19,6 +19,7 @@ export function useFetchGameList() {
   const allFetchDone = shallowRef(false);
 
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let deferredRefreshId: ReturnType<typeof setTimeout> | null = null;
 
   async function initLocalCatalog() {
     isLoadingBundled.value = true;
@@ -83,11 +84,15 @@ export function useFetchGameList() {
     }, 1500);
   }
 
-  async function fetchGameList(forceOnline = true) {
+  async function fetchGameList(forceOnline = true, deferOnline = false) {
     allFetchDone.value = false;
     if (timeoutId) {
       clearTimeout(timeoutId);
       timeoutId = null;
+    }
+    if (deferredRefreshId) {
+      clearTimeout(deferredRefreshId);
+      deferredRefreshId = null;
     }
 
     if (gameCount.value === 0) {
@@ -95,7 +100,14 @@ export function useFetchGameList() {
     }
 
     if (forceOnline) {
-      void refreshOnlineGameList();
+      if (deferOnline) {
+        deferredRefreshId = setTimeout(() => {
+          deferredRefreshId = null;
+          void refreshOnlineGameList();
+        }, 1000);
+      } else {
+        void refreshOnlineGameList();
+      }
     } else {
       allFetchDone.value = true;
     }
@@ -109,7 +121,7 @@ export function useFetchGameList() {
   });
 
   tryOnMounted(async () => {
-    await fetchGameList(settings.value.autoRefreshCatalog);
+    await fetchGameList(settings.value.autoRefreshCatalog, true);
   });
 
   return {
