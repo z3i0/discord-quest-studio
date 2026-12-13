@@ -122,6 +122,14 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    }
+  *::-webkit-scrollbar {
+    display: none;
+    }
+  [data-slot="scroll-area-scrollbar"] {
+    display: none !important;
     }
   body {
     @apply bg-background text-foreground;
