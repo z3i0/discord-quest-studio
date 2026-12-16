@@ -117,7 +117,14 @@ function fixLinuxAppImage(appImagePath) {
     // Re-sign the repacked AppImage so Tauri updater (.sig + latest.json) stays valid
     if (process.env.TAURI_SIGNING_PRIVATE_KEY) {
       console.log(`[fix-appimage] Re-signing ${appImagePath}...`);
-      run('pnpm', ['tauri', 'signer', 'sign', appImagePath]);
+      const signEnv = {
+        ...process.env,
+        TAURI_PRIVATE_KEY: process.env.TAURI_SIGNING_PRIVATE_KEY,
+        ...(process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+          ? { TAURI_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }
+          : {}),
+      };
+      run('pnpm', ['tauri', 'signer', 'sign', appImagePath], { env: signEnv });
     }
   } finally {
     rmSync(workDir, { recursive: true, force: true });
