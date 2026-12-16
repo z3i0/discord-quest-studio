@@ -24,9 +24,16 @@ pub struct CatalogGame {
     pub executables: Vec<CatalogExecutable>,
 }
 
-static GAME_CATALOG: OnceCell<RwLock<Vec<CatalogGame>>> = OnceCell::new();
+struct IndexedGame {
+    game: CatalogGame,
+    name_norm: String,
+    aliases_norm: Vec<String>,
+    exe_names_norm: Vec<String>,
+}
 
-fn catalog_lock() -> &'static RwLock<Vec<CatalogGame>> {
+static GAME_CATALOG: OnceCell<RwLock<Vec<IndexedGame>>> = OnceCell::new();
+
+fn catalog_lock() -> &'static RwLock<Vec<IndexedGame>> {
     GAME_CATALOG.get_or_init(|| RwLock::new(Vec::new()))
 }
 
@@ -70,8 +77,24 @@ pub fn parse_compact_games(raw_json: &str) -> Result<Vec<CatalogGame>, String> {
 
 pub fn replace_catalog(games: Vec<CatalogGame>) -> usize {
     let count = games.len();
+    let mut indexed = Vec::with_capacity(count);
+    for game in games {
+        let name_norm = normalize_text(&game.name);
+        let aliases_norm: Vec<String> = game.aliases.iter().map(|a| normalize_text(a)).collect();
+        let exe_names_norm: Vec<String> = game
+            .executables
+            .iter()
+            .map(|e| e.name.to_lowercase())
+            .collect();
+        indexed.push(IndexedGame {
+            game,
+            name_norm,
+            aliases_norm,
+            exe_names_norm,
+        });
+    }
     if let Ok(mut guard) = catalog_lock().write() {
-        *guard = games;
+        *guard = indexed;
     }
     count
 }
@@ -85,8 +108,8 @@ pub fn get_game_icon_hash(app_id: &str) -> Option<String> {
     let guard = catalog_lock().read().ok()?;
     guard
         .iter()
-        .find(|g| g.id == app_id)
-        .and_then(|g| g.icon_hash.clone())
+        .find(|entry| entry.game.id == app_id)
+        .and_then(|entry| entry.game.icon_hash.clone())
         .filter(|h| !h.trim().is_empty())
 }
 
@@ -106,12 +129,13 @@ fn is_subsequence(needle: &str, haystack: &str) -> bool {
     false
 }
 
-fn score_game(game: &CatalogGame, query_norm: &str, tokens: &[&str]) -> u32 {
-    if game.id == query_norm {
+/// Zero-allocation scoring against pre-normalized index fields.
+fn score_game(entry: &IndexedGame, query_norm: &str, tokens: &[&str]) -> u32 {
+    if entry.game.id == query_norm {
         return 1000;
     }
 
-    let name_norm = normalize_text(&game.name);
+    let name_norm = entry.name_norm.as_str();
 
     if name_norm == query_norm {
         return 950;
@@ -128,8 +152,7 @@ fn score_game(game: &CatalogGame, query_norm: &str, tokens: &[&str]) -> u32 {
 
     let mut best: u32 = 0;
 
-    for alias in &game.aliases {
-        let alias_norm = normalize_text(alias);
+    for alias_norm in &entry.aliases_norm {
         if alias_norm == query_norm {
             best = best.max(520);
         } else if alias_norm.starts_with(query_norm) {
@@ -142,8 +165,7 @@ fn score_game(game: &CatalogGame, query_norm: &str, tokens: &[&str]) -> u32 {
     }
 
     if best < 300 {
-        for exe in &game.executables {
-            let exe_norm = exe.name.to_lowercase();
+        for exe_norm in &entry.exe_names_norm {
             if exe_norm.contains(query_norm) {
                 best = best.max(300);
                 break;
@@ -151,11 +173,11 @@ fn score_game(game: &CatalogGame, query_norm: &str, tokens: &[&str]) -> u32 {
         }
     }
 
-    if best == 0 && game.id.contains(query_norm) && query_norm.len() >= 4 {
+    if best == 0 && entry.game.id.contains(query_norm) && query_norm.len() >= 4 {
         best = 250;
     }
 
-    if best == 0 && query_norm.len() >= 3 && is_subsequence(query_norm, &name_norm) {
+    if best == 0 && query_norm.len() >= 3 && is_subsequence(query_norm, name_norm) {
         best = 150;
     }
 
@@ -180,21 +202,21 @@ pub fn search_games(query: &str, limit: usize) -> Vec<CatalogGame> {
     };
 
     let mut scored: Vec<(u32, usize, usize)> = Vec::new();
-    for (idx, game) in guard.iter().enumerate() {
-        let score = score_game(game, &query_norm, &tokens);
+    for (idx, entry) in guard.iter().enumerate() {
+        let score = score_game(entry, &query_norm, &tokens);
         if score > 0 {
-            scored.push((score, game.name.len(), idx));
+            scored.push((score, entry.game.name.len(), idx));
         }
     }
 
     scored.sort_by_key(|&(score, name_len, idx)| {
-        (Reverse(score), name_len, guard[idx].name.as_str())
+        (Reverse(score), name_len, guard[idx].game.name.as_str())
     });
 
     scored
         .into_iter()
         .take(limit)
-        .map(|(_, _, idx)| guard[idx].clone())
+        .map(|(_, _, idx)| guard[idx].game.clone())
         .collect()
 }
 

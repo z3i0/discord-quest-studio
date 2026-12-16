@@ -1063,17 +1063,17 @@ fn image_mime_for_extension(ext: &str) -> Option<&'static str> {
 }
 
 async fn upload_to_freeimage(
-    client: &reqwest::Client,
+    client: &tauri_plugin_http::reqwest::Client,
     bytes: Vec<u8>,
     file_name: &str,
     mime: &str,
 ) -> Result<String, String> {
-    let file_part = reqwest::multipart::Part::bytes(bytes)
+    let file_part = tauri_plugin_http::reqwest::multipart::Part::bytes(bytes)
         .file_name(file_name.to_string())
         .mime_str(mime)
         .map_err(|e| format!("Failed to prepare freeimage upload: {}", e))?;
 
-    let form = reqwest::multipart::Form::new()
+    let form = tauri_plugin_http::reqwest::multipart::Form::new()
         .text("key", "6d207e02198a847aa98d0a2a901485a5")
         .text("action", "upload")
         .text("format", "json")
@@ -1111,17 +1111,17 @@ async fn upload_to_freeimage(
 }
 
 async fn upload_to_pomf(
-    client: &reqwest::Client,
+    client: &tauri_plugin_http::reqwest::Client,
     bytes: Vec<u8>,
     file_name: &str,
     mime: &str,
 ) -> Result<String, String> {
-    let file_part = reqwest::multipart::Part::bytes(bytes)
+    let file_part = tauri_plugin_http::reqwest::multipart::Part::bytes(bytes)
         .file_name(file_name.to_string())
         .mime_str(mime)
         .map_err(|e| format!("Failed to prepare pomf upload: {}", e))?;
 
-    let form = reqwest::multipart::Form::new().part("files[]", file_part);
+    let form = tauri_plugin_http::reqwest::multipart::Form::new().part("files[]", file_part);
 
     let res = client
         .post("https://pomf2.lain.la/upload.php")
@@ -1156,17 +1156,17 @@ async fn upload_to_pomf(
 }
 
 async fn upload_to_catbox(
-    client: &reqwest::Client,
+    client: &tauri_plugin_http::reqwest::Client,
     bytes: Vec<u8>,
     file_name: &str,
     mime: &str,
 ) -> Result<String, String> {
-    let file_part = reqwest::multipart::Part::bytes(bytes)
+    let file_part = tauri_plugin_http::reqwest::multipart::Part::bytes(bytes)
         .file_name(file_name.to_string())
         .mime_str(mime)
         .map_err(|e| format!("Failed to prepare catbox upload: {}", e))?;
 
-    let form = reqwest::multipart::Form::new()
+    let form = tauri_plugin_http::reqwest::multipart::Form::new()
         .text("reqtype", "fileupload")
         .part("fileToUpload", file_part);
 
@@ -1230,7 +1230,7 @@ async fn upload_activity_image(file_path: String) -> Result<String, String> {
         .unwrap_or("activity-image.png")
         .to_string();
 
-    let client = reqwest::Client::builder()
+    let client = tauri_plugin_http::reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .http1_only()
         .user_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")

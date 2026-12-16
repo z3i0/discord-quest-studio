@@ -1,8 +1,8 @@
-<img width="100%" src="./public/banner.png" alt="Discord Quest Studio Banner" />
+![Discord Quest Studio Banner](docs/banner.png)
 
 # Discord Quest Studio
 
-<img align="right" src="./public/logo.png" width="180" alt="Discord Quest Studio logo" />
+<img align="right" src="public/logo.png" width="180" alt="Discord Quest Studio logo" />
 
 Cross-platform desktop app (Windows, macOS, and Linux) for completing Discord Quests and broadcasting custom Discord Rich Presence activities — no massive game downloads or anti-cheat installs required.
 
