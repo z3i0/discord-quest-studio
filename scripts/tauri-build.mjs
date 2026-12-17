@@ -120,9 +120,7 @@ function fixLinuxAppImage(appImagePath) {
       const signEnv = {
         ...process.env,
         TAURI_PRIVATE_KEY: process.env.TAURI_SIGNING_PRIVATE_KEY,
-        ...(process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-          ? { TAURI_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }
-          : {}),
+        TAURI_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? '',
       };
       run('pnpm', ['tauri', 'signer', 'sign', appImagePath], { env: signEnv });
     }
