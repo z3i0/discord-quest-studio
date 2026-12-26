@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useStorage } from '@vueuse/core';
 import { invoke } from '@tauri-apps/api/core';
 import { nanoid } from 'nanoid';
+import { BUILT_IN_MOBILE_TEMPLATES, DEFAULT_MOBILE_ACTIVITY, cloneMobileActivity, validateMobileActivity, type MobileActivityConfig, type MobileActivityTemplate } from './activity-templates';
 import {
   ActivityIcon,
   ClockIcon,
@@ -45,21 +46,15 @@ interface CatalogLoadResult {
   source: string;
 }
 
-interface ActivityDraft {
-  appId: string;
-  displayName: string;
-  details: string;
-  state: string;
-}
-
 const activeTab = ref<Tab>('home');
 const quests = useStorage<QuestRecord[]>('dqs-mobile-quests-v1', []);
-const activityDraft = useStorage<ActivityDraft>('dqs-mobile-presence-draft-v1', {
-  appId: '',
-  displayName: '',
-  details: '',
-  state: '',
-});
+const activityDraft = useStorage<MobileActivityConfig>('dqs-mobile-presence-draft-v1', DEFAULT_MOBILE_ACTIVITY, undefined, { mergeDefaults: true });
+const userTemplates = useStorage<MobileActivityTemplate[]>('dqs-mobile-activity-templates-v1', []);
+const allTemplates = computed(() => [...userTemplates.value, ...BUILT_IN_MOBILE_TEMPLATES]);
+const templateName = ref('');
+const templateDescription = ref('');
+const activityValidationError = computed(() => validateMobileActivity(activityDraft.value));
+const editingQuestId = ref<string | null>(null);
 
 const questFormOpen = ref(false);
 const questTitle = ref('');
