@@ -492,24 +492,96 @@ onMounted(() => {
         <div>
           <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Activity studio</p>
           <h2 class="mt-1 text-2xl font-bold">Rich Presence</h2>
-          <p class="mt-1 text-sm text-muted-foreground">Prepare and save your activity configuration.</p>
+          <p class="mt-1 text-sm text-muted-foreground">Build, preview, and save full activity configurations.</p>
         </div>
         <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
           <p class="text-sm font-semibold text-amber-700 dark:text-amber-400">Publishing is not enabled yet</p>
-          <p class="mt-1 text-xs leading-5 text-muted-foreground">This build does not include the official Discord Social SDK Android RPC adapter. Your draft is saved locally; no false connection or publish success will be reported.</p>
+          <p class="mt-1 text-xs leading-5 text-muted-foreground">The official Discord Social SDK Android RPC adapter is not configured in this build. Your drafts and templates are saved locally; this screen does not claim an activity has been published.</p>
         </div>
+
         <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <div class="flex items-center justify-between">
+            <div><p class="font-semibold">Activity templates</p><p class="text-xs text-muted-foreground">{{ BUILT_IN_MOBILE_TEMPLATES.length }} built-in · {{ userTemplates.length }} saved</p></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button v-for="template in allTemplates" :key="template.id" class="rounded-xl border border-border bg-background p-3 text-left transition active:scale-[0.98]" @click="applyTemplate(template)">
+              <span class="block text-[10px] font-semibold uppercase tracking-wider text-primary">{{ template.category }}</span>
+              <span class="mt-1 block text-sm font-semibold">{{ template.name }}</span>
+              <span class="mt-1 block text-[11px] leading-4 text-muted-foreground">{{ template.description }}</span>
+              <span class="mt-2 block text-[10px] text-muted-foreground">{{ template.builtIn ? 'Built-in' : 'Custom' }}</span>
+            </button>
+          </div>
+          <div class="space-y-2 border-t border-border pt-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Save current draft</p>
+            <input v-model="templateName" maxlength="60" placeholder="Template name" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" />
+            <input v-model="templateDescription" maxlength="160" placeholder="Description (optional)" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" />
+            <button class="w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50" :disabled="!templateName.trim()" @click="saveActivityTemplate">Save template</button>
+          </div>
+          <div v-if="userTemplates.length" class="space-y-2 border-t border-border pt-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Manage saved templates</p>
+            <div v-for="template in userTemplates" :key="template.id" class="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <button class="min-w-0 flex-1 text-left" @click="applyTemplate(template)"><span class="block truncate text-sm font-semibold">{{ template.name }}</span><span class="block truncate text-xs text-muted-foreground">{{ template.description }}</span></button>
+              <button class="rounded-lg border border-border px-2.5 py-2 text-xs" @click="duplicateActivityTemplate(template)">Copy</button>
+              <button class="rounded-lg border border-border px-2.5 py-2 text-xs text-destructive" @click="deleteActivityTemplate(template)">Delete</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <p class="font-semibold">General</p>
           <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Discord Application ID</span><input v-model="activityDraft.appId" inputmode="numeric" maxlength="22" placeholder="15–22 digit Application ID" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
-          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Display name</span><input v-model="activityDraft.displayName" maxlength="128" placeholder="Game or application name" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Application name</span><input v-model="activityDraft.displayName" maxlength="128" placeholder="Game or application name" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Activity type</span><select v-model.number="activityDraft.activityKind" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm"><option :value="0">Playing</option><option :value="2">Listening</option><option :value="3">Watching</option><option :value="5">Competing</option></select></label>
           <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Details</span><input v-model="activityDraft.details" maxlength="128" placeholder="What are you doing?" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
           <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">State</span><input v-model="activityDraft.state" maxlength="128" placeholder="Additional status" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
         </div>
+
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <p class="font-semibold">Assets</p>
+          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Large image HTTPS URL</span><input v-model="activityDraft.largeImageKey" type="url" placeholder="https://example.com/large.png" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Large image tooltip</span><input v-model="activityDraft.largeImageText" maxlength="128" placeholder="Large image description" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Small image HTTPS URL</span><input v-model="activityDraft.smallImageKey" type="url" placeholder="https://example.com/small.png" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Small image tooltip</span><input v-model="activityDraft.smallImageText" maxlength="128" placeholder="Small image description" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <p class="font-semibold">Timestamps</p>
+          <select v-model="activityDraft.timestampMode" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm"><option value="none">No timestamp</option><option value="elapsed_now">Elapsed from now</option><option value="elapsed_offset">Elapsed with offset</option><option value="countdown">Countdown</option></select>
+          <div v-if="activityDraft.timestampMode === 'elapsed_offset'" class="grid grid-cols-2 gap-2">
+            <label class="space-y-1.5"><span class="text-xs text-muted-foreground">Hours</span><input v-model.number="activityDraft.elapsedHours" type="number" min="0" max="999" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+            <label class="space-y-1.5"><span class="text-xs text-muted-foreground">Minutes</span><input v-model.number="activityDraft.elapsedMinutes" type="number" min="0" max="59" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+          </div>
+          <label v-if="activityDraft.timestampMode === 'countdown'" class="block space-y-1.5"><span class="text-xs text-muted-foreground">Countdown minutes</span><input v-model.number="activityDraft.countdownMinutes" type="number" min="1" max="10080" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <div class="flex items-center justify-between gap-2"><p class="font-semibold">Party information</p><input v-model="activityDraft.partyEnabled" type="checkbox" class="size-5 accent-primary" aria-label="Enable party information" /></div>
+          <template v-if="activityDraft.partyEnabled">
+            <label class="block space-y-1.5"><span class="text-xs text-muted-foreground">Party ID</span><input v-model="activityDraft.partyId" maxlength="128" placeholder="Party identifier" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="space-y-1.5"><span class="text-xs text-muted-foreground">Party size</span><input v-model.number="activityDraft.partySize" type="number" min="1" max="100" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+              <label class="space-y-1.5"><span class="text-xs text-muted-foreground">Maximum</span><input v-model.number="activityDraft.partyMax" type="number" min="1" max="100" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+            </div>
+          </template>
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <p class="font-semibold">Activity buttons</p>
+          <div v-for="(button, index) in activityDraft.buttons" :key="index" class="space-y-2 rounded-xl border border-border p-3">
+            <input v-model="button.label" maxlength="32" placeholder="Button label" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" />
+            <input v-model="button.url" type="url" placeholder="https://example.com" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" />
+            <button class="text-xs font-semibold text-destructive" @click="activityDraft.buttons.splice(index, 1)">Remove button</button>
+          </div>
+          <button v-if="activityDraft.buttons.length < 2" class="w-full rounded-xl border border-border px-4 py-3 text-sm font-semibold" @click="activityDraft.buttons.push({ label: '', url: '' })">Add activity button</button>
+        </div>
+
+        <p v-if="activityValidationError" class="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{{ activityValidationError }}</p>
         <div class="rounded-2xl border border-border bg-card p-4">
-          <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Local preview</p>
+          <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Local preview · Draft only</p>
           <p class="mt-3 text-sm font-semibold">{{ activityDraft.displayName || 'Your application name' }}</p>
           <p class="mt-1 text-sm">{{ activityDraft.details || 'Activity details' }}</p>
           <p class="mt-1 text-xs text-muted-foreground">{{ activityDraft.state || 'Activity state' }}</p>
-          <span class="mt-3 inline-flex rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">DRAFT ONLY</span>
+          <div v-if="activityDraft.buttons.length" class="mt-3 flex flex-wrap gap-2"><span v-for="button in activityDraft.buttons" :key="button.label" class="rounded-md border border-border px-2 py-1 text-[10px]">{{ button.label || 'Button' }}</span></div>
         </div>
       </section>
 
