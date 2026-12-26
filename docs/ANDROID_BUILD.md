@@ -22,7 +22,7 @@ pnpm android:init
 
 ## Release APK
 
-For a release-mode ARM64 APK, run `pnpm android:build:release`. Android release APK distribution requires signing configuration; without a keystore, use the debug APK for testing and do not distribute it as a production release.
+For a release-mode ARM64 APK, run `pnpm android:build:release`. Android release APK distribution requires signing configuration; without a keystore, use the debug APK for testing and do not distribute it as a production release. The GitHub Actions workflow intentionally produces this ARM64 debug APK so it can be installed directly on a compatible Android phone.
 
 ## Development
 
