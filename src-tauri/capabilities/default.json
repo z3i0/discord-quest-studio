@@ -28,5 +28,10 @@
     "dialog:default",
     "updater:default",
     "process:default"
+  ],
+  "platforms": [
+    "linux",
+    "windows",
+    "macos"
   ]
 }
