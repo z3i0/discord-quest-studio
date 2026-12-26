@@ -178,6 +178,7 @@ async fn stop_custom_activity() -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_android_apps::init())
         .invoke_handler(tauri::generate_handler![
             get_platform_info,
             init_gamelist,
