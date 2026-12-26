@@ -32,6 +32,6 @@
   "platforms": [
     "linux",
     "windows",
-    "macos"
+    "macOS"
   ]
 }
