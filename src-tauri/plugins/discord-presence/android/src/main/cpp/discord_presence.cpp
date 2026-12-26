@@ -111,6 +111,7 @@ Java_app_tauri_discordpresence_DiscordPresencePlugin_nativeUpdatePresence(
     jstring party_id,
     jint party_size,
     jint party_max,
+    jint party_privacy,
     jstring button_1_label,
     jstring button_1_url,
     jstring button_2_label,
@@ -159,7 +160,10 @@ Java_app_tauri_discordpresence_DiscordPresencePlugin_nativeUpdatePresence(
         discordpp::ActivityParty party_info;
         party_info.SetId(party);
         party_info.SetCurrentSize(static_cast<uint32_t>(party_size));
-        party_info.SetMaxSize(static_cast<uint32_t>(party_max));
+        party_info.SetMaxSize(static_cast<int32_t>(party_max));
+        party_info.SetPrivacy(party_privacy == 1
+            ? discordpp::ActivityPartyPrivacy::Public
+            : discordpp::ActivityPartyPrivacy::Private);
         activity.SetParty(party_info);
     }
 
@@ -202,7 +206,7 @@ Java_app_tauri_discordpresence_DiscordPresencePlugin_nativeUpdatePresence(
     (void)env; (void)app_name; (void)activity_type; (void)details; (void)state;
     (void)start_timestamp; (void)end_timestamp; (void)large_image;
     (void)large_image_text; (void)small_image; (void)small_image_text;
-    (void)party_id; (void)party_size; (void)party_max;
+    (void)party_id; (void)party_size; (void)party_max; (void)party_privacy;
     (void)button_1_label; (void)button_1_url; (void)button_2_label; (void)button_2_url;
     return JNI_FALSE;
 #endif

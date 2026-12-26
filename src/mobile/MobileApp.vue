@@ -693,6 +693,13 @@ onMounted(() => {
               <label class="space-y-1.5"><span class="text-xs text-muted-foreground">Party size</span><input v-model.number="activityDraft.partySize" type="number" min="1" max="100" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
               <label class="space-y-1.5"><span class="text-xs text-muted-foreground">Maximum</span><input v-model.number="activityDraft.partyMax" type="number" min="1" max="100" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
             </div>
+            <label class="block space-y-1.5">
+              <span class="text-xs text-muted-foreground">Party privacy</span>
+              <select v-model.number="activityDraft.partyPrivacy" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm">
+                <option :value="0">Private (request to join)</option>
+                <option :value="1">Public (joinable, subject to account settings)</option>
+              </select>
+            </label>
           </template>
         </div>
 
