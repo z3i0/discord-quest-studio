@@ -46,6 +46,12 @@ interface CatalogLoadResult {
   source: string;
 }
 
+interface InstalledAndroidApp {
+  packageName: string;
+  appName: string;
+  isSystemApp: boolean;
+}
+
 const activeTab = ref<Tab>('home');
 const quests = useStorage<QuestRecord[]>('dqs-mobile-quests-v1', []);
 const activityDraft = useStorage<MobileActivityConfig>('dqs-mobile-presence-draft-v1', DEFAULT_MOBILE_ACTIVITY, undefined, { mergeDefaults: true });
@@ -70,6 +76,16 @@ const catalogCount = ref(0);
 const catalogSource = ref('Not loaded');
 const catalogError = ref('');
 const catalogBusy = ref(false);
+const installedApps = ref<InstalledAndroidApp[]>([]);
+const installedAppsBusy = ref(false);
+const installedAppsError = ref('');
+const filteredInstalledApps = computed(() => {
+  const query = catalogQuery.value.trim().toLowerCase();
+  if (!query) return installedApps.value;
+  return installedApps.value.filter((app) =>
+    app.appName.toLowerCase().includes(query) || app.packageName.toLowerCase().includes(query),
+  );
+});
 
 const platformLabel = ref('Android');
 const storageLabel = ref('Local app storage');
@@ -99,6 +115,27 @@ async function loadCatalog() {
     catalogError.value = error instanceof Error ? error.message : String(error);
   } finally {
     catalogBusy.value = false;
+  }
+}
+
+
+async function loadInstalledApps() {
+  installedAppsBusy.value = true;
+  installedAppsError.value = '';
+  try {
+    installedApps.value = await invoke<InstalledAndroidApp[]>('plugin:android-apps|list_launchable_apps');
+  } catch (error) {
+    installedAppsError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    installedAppsBusy.value = false;
+  }
+}
+
+async function launchInstalledApp(app: InstalledAndroidApp) {
+  try {
+    await invoke('plugin:android-apps|launch_android_app', { packageName: app.packageName });
+  } catch (error) {
+    installedAppsError.value = error instanceof Error ? error.message : String(error);
   }
 }
 
@@ -298,6 +335,7 @@ async function loadStorageInfo() {
 
 onMounted(() => {
   void loadCatalog();
+  void loadInstalledApps();
   void loadPlatformInfo();
   void loadStorageInfo();
 });
@@ -453,9 +491,28 @@ onMounted(() => {
 
       <section v-else-if="activeTab === 'games'" class="space-y-5">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Verified game catalog</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Android applications</p>
           <h2 class="mt-1 text-2xl font-bold">Game Catalog</h2>
-          <p class="mt-1 text-sm text-muted-foreground">{{ catalogCount.toLocaleString() }} entries · source: {{ catalogSource }}</p>
+          <p class="mt-1 text-sm text-muted-foreground">{{ installedApps.length }} launchable apps on this device</p>
+        </div>
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div><p class="font-semibold">Installed Android apps</p><p class="text-xs text-muted-foreground">Discovered through Android PackageManager</p></div>
+            <button class="rounded-lg border border-border px-3 py-2 text-xs font-semibold" :disabled="installedAppsBusy" @click="loadInstalledApps"><RefreshCwIcon class="mr-1 inline size-3" :class="{ 'animate-spin': installedAppsBusy }" />Refresh</button>
+          </div>
+          <p v-if="installedAppsError" class="rounded-lg border border-destructive/30 p-3 text-xs text-destructive">{{ installedAppsError }}</p>
+          <div v-if="installedAppsBusy && !installedApps.length" class="py-5 text-center text-xs text-muted-foreground">Scanning installed applications…</div>
+          <div v-else-if="filteredInstalledApps.length" class="max-h-80 space-y-2 overflow-y-auto">
+            <div v-for="app in filteredInstalledApps" :key="app.packageName" class="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
+              <div class="min-w-0"><p class="truncate text-sm font-semibold">{{ app.appName }}</p><p class="mt-1 truncate font-mono text-[10px] text-muted-foreground">{{ app.packageName }}</p></div>
+              <button class="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" @click="launchInstalledApp(app)">Open</button>
+            </div>
+          </div>
+          <p v-else class="py-3 text-center text-xs text-muted-foreground">No launchable applications matched this search.</p>
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Discord verified game catalog</p>
+          <p class="text-sm text-muted-foreground">{{ catalogCount.toLocaleString() }} catalog entries · source: {{ catalogSource }}</p>
         </div>
         <form class="flex gap-2" @submit.prevent="searchCatalog">
           <div class="relative min-w-0 flex-1">
