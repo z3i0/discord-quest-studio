@@ -27,6 +27,9 @@ tauri-plugin-http = { version = "2", features = ["multipart", "json"] }
 
 # Desktop-only integrations. Android uses its own platform module and must not
 # compile the desktop Unix-socket RPC implementation or desktop-only plugins.
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-android-apps = { path = "plugins/android-apps" }
+
 [target.'cfg(not(target_os = "android"))'.dependencies]
 discord-sdk = "0.4.0"
 tauri-plugin-opener = "2"
