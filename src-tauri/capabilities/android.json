@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "android-main",
+  "description": "Minimal Android capability for catalog HTTP access and installed-app operations",
+  "windows": [
+    "main"
+  ],
+  "platforms": [
+    "android"
+  ],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://markterence.github.io"
+        },
+        {
+          "url": "https://discord.com"
+        }
+      ]
+    },
+    "android-apps:allow-list-launchable-apps",
+    "android-apps:allow-launch-android-app"
+  ]
+}
