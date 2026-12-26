@@ -199,6 +199,7 @@ function exportLocalData() {
     exportedAt: new Date().toISOString(),
     quests: quests.value,
     activityDraft: activityDraft.value,
+    userTemplates: userTemplates.value,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -207,6 +208,74 @@ function exportLocalData() {
   anchor.download = 'discord-quest-studio-backup.json';
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+
+async function importLocalData(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const payload = JSON.parse(await file.text()) as {
+      schemaVersion?: number;
+      quests?: QuestRecord[];
+      activityDraft?: Partial<MobileActivityConfig>;
+      userTemplates?: MobileActivityTemplate[];
+    };
+    if (payload.schemaVersion !== 1 || !Array.isArray(payload.quests) || !Array.isArray(payload.userTemplates)) {
+      throw new Error('This is not a supported Quest Studio backup.');
+    }
+    if (!window.confirm('Replace the current local quests and templates with this backup?')) return;
+    quests.value = payload.quests.filter((item) => item && typeof item.id === 'string' && typeof item.title === 'string');
+    userTemplates.value = payload.userTemplates.filter((item) => item && typeof item.id === 'string' && item.config);
+    if (payload.activityDraft) {
+      activityDraft.value = {
+        ...DEFAULT_MOBILE_ACTIVITY,
+        ...payload.activityDraft,
+        buttons: Array.isArray(payload.activityDraft.buttons) ? payload.activityDraft.buttons : [],
+      };
+    }
+    window.alert('Backup imported successfully.');
+  } catch (error) {
+    window.alert(error instanceof Error ? error.message : String(error));
+  } finally {
+    input.value = '';
+  }
+}
+
+function applyTemplate(template: MobileActivityTemplate) {
+  activityDraft.value = cloneMobileActivity(template.config);
+}
+
+function saveActivityTemplate() {
+  const name = templateName.value.trim();
+  if (!name) return;
+  userTemplates.value.unshift({
+    id: `user-${nanoid(10)}`,
+    name,
+    description: templateDescription.value.trim() || 'Saved from Android Activity Studio.',
+    category: 'custom',
+    builtIn: false,
+    config: cloneMobileActivity(activityDraft.value),
+  });
+  templateName.value = '';
+  templateDescription.value = '';
+}
+
+function duplicateActivityTemplate(template: MobileActivityTemplate) {
+  userTemplates.value.unshift({
+    id: `user-${nanoid(10)}`,
+    name: `${template.name} (Copy)`,
+    description: template.description,
+    category: 'custom',
+    builtIn: false,
+    config: cloneMobileActivity(template.config),
+  });
+}
+
+function deleteActivityTemplate(template: MobileActivityTemplate) {
+  if (template.builtIn || !window.confirm(`Delete "${template.name}"?`)) return;
+  userTemplates.value = userTemplates.value.filter((item) => item.id !== template.id);
 }
 
 async function loadPlatformInfo() {
