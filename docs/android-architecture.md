@@ -33,7 +33,7 @@ The desktop Discord SDK and desktop-only Tauri plugins are target-specific Cargo
 2. Android PackageManager discovery and launching of installed Android games.
 3. Secure QR pairing and authenticated WebSocket transport.
 4. Desktop Companion remote command API and mobile remote controls.
-5. Full import/restore UI for exported local data.
+5. Real-device verification of Android package visibility and app launching.
 
 These are explicitly not represented as completed or simulated.
 
