@@ -29,7 +29,7 @@ The desktop Discord SDK and desktop-only Tauri plugins are target-specific Cargo
 
 ## Not yet implemented
 
-1. Official Discord Social SDK Android RPC integration via native C++/JNI/Kotlin.
+1. Configure the official Discord Social SDK Android RPC integration by placing the developer-portal AAR at `src-tauri/plugins/discord-presence/android/libs/discord_partner_sdk.aar` and using an Application ID that has Social SDK enabled. The native Kotlin/JNI/C++ bridge is implemented; live publishing still requires that external SDK binary and physical-device verification.
 2. Android PackageManager discovery and launching of installed Android games.
 3. Secure QR pairing and authenticated WebSocket transport.
 4. Desktop Companion remote command API and mobile remote controls.

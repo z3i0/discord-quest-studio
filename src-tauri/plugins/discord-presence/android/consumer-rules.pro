@@ -1,0 +1,2 @@
+-keep class app.tauri.discordpresence.DiscordPresencePlugin { *; }
+-keep class com.discord.socialsdk.DiscordSocialSdkInit { *; }

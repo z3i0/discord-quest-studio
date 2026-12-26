@@ -29,6 +29,7 @@ tauri-plugin-http = { version = "2", features = ["multipart", "json"] }
 # compile the desktop Unix-socket RPC implementation or desktop-only plugins.
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-android-apps = { path = "plugins/android-apps" }
+tauri-plugin-discord-presence = { path = "plugins/discord-presence" }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 discord-sdk = "0.4.0"

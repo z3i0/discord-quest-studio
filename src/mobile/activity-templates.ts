@@ -39,7 +39,7 @@ export interface MobileActivityTemplate {
 }
 
 export const DEFAULT_MOBILE_ACTIVITY: MobileActivityConfig = {
-  appId: '1442729602559643668',
+  appId: '',
   displayName: 'Firefox',
   activityKind: 0,
   details: 'Chilling in Discord',
@@ -79,7 +79,7 @@ export const BUILT_IN_MOBILE_TEMPLATES: MobileActivityTemplate[] = [
     category: 'gaming',
     builtIn: true,
     config: base({
-      appId: '700136079562375258',
+      appId: '',
       displayName: 'VALORANT',
       details: 'Competitive Match — Overtime',
       state: 'In a Squad',
@@ -100,7 +100,7 @@ export const BUILT_IN_MOBILE_TEMPLATES: MobileActivityTemplate[] = [
     category: 'coding',
     builtIn: true,
     config: base({
-      appId: '1124352333376147466',
+      appId: '',
       displayName: 'Godot Engine',
       details: 'Editing project files',
       state: 'Workspace: discord-quest-studio',

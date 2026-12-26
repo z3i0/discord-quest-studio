@@ -79,6 +79,9 @@ const catalogBusy = ref(false);
 const installedApps = ref<InstalledAndroidApp[]>([]);
 const installedAppsBusy = ref(false);
 const installedAppsError = ref('');
+const presenceBusy = ref(false);
+const presenceError = ref('');
+const presenceStatus = ref({ available: false, initialized: false, published: false, message: 'Checking Discord Social SDK…' });
 const filteredInstalledApps = computed(() => {
   const query = catalogQuery.value.trim().toLowerCase();
   if (!query) return installedApps.value;
@@ -315,6 +318,65 @@ function deleteActivityTemplate(template: MobileActivityTemplate) {
   userTemplates.value = userTemplates.value.filter((item) => item.id !== template.id);
 }
 
+
+async function refreshPresenceStatus() {
+  try {
+    presenceStatus.value = await invoke<typeof presenceStatus.value>('plugin:discord-presence|get_discord_presence_status');
+  } catch (error) {
+    presenceStatus.value = {
+      available: false,
+      initialized: false,
+      published: false,
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+async function publishActivity() {
+  if (activityValidationError.value) {
+    presenceError.value = activityValidationError.value;
+    return;
+  }
+  presenceBusy.value = true;
+  presenceError.value = '';
+  try {
+    await invoke('plugin:discord-presence|initialize_discord_presence', {
+      applicationId: activityDraft.value.appId,
+    });
+    await invoke('plugin:discord-presence|update_discord_presence', {
+      activityJson: JSON.stringify(activityDraft.value),
+    });
+    presenceStatus.value = {
+      available: true,
+      initialized: true,
+      published: true,
+      message: 'Discord confirmed the Rich Presence update.',
+    };
+  } catch (error) {
+    presenceError.value = error instanceof Error ? error.message : String(error);
+    await refreshPresenceStatus();
+  } finally {
+    presenceBusy.value = false;
+  }
+}
+
+async function clearActivity() {
+  presenceBusy.value = true;
+  presenceError.value = '';
+  try {
+    await invoke('plugin:discord-presence|clear_discord_presence');
+    presenceStatus.value = {
+      ...presenceStatus.value,
+      published: false,
+      message: 'Rich Presence cleared.',
+    };
+  } catch (error) {
+    presenceError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    presenceBusy.value = false;
+  }
+}
+
 async function loadPlatformInfo() {
   try {
     const info = await invoke<{ platform: string }>('get_platform_info');
@@ -336,6 +398,7 @@ async function loadStorageInfo() {
 onMounted(() => {
   void loadCatalog();
   void loadInstalledApps();
+  void refreshPresenceStatus();
   void loadPlatformInfo();
   void loadStorageInfo();
 });
@@ -551,9 +614,20 @@ onMounted(() => {
           <h2 class="mt-1 text-2xl font-bold">Rich Presence</h2>
           <p class="mt-1 text-sm text-muted-foreground">Build, preview, and save full activity configurations.</p>
         </div>
-        <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
-          <p class="text-sm font-semibold text-amber-700 dark:text-amber-400">Publishing is not enabled yet</p>
-          <p class="mt-1 text-xs leading-5 text-muted-foreground">The official Discord Social SDK Android RPC adapter is not configured in this build. Your drafts and templates are saved locally; this screen does not claim an activity has been published.</p>
+        <div class="rounded-2xl border border-border bg-card p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold">Discord Social SDK</p>
+              <p class="mt-1 text-xs text-muted-foreground">{{ presenceStatus.message }}</p>
+            </div>
+            <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold" :class="presenceStatus.published ? 'bg-emerald-500/10 text-emerald-600' : presenceStatus.available ? 'bg-sky-500/10 text-sky-600' : 'bg-amber-500/10 text-amber-600'">{{ presenceStatus.published ? 'Published' : presenceStatus.available ? 'Available' : 'Not configured' }}</span>
+          </div>
+          <p class="mt-3 text-xs leading-5 text-muted-foreground">Publishing requires your own Discord Application ID with Social SDK enabled, the official discord_partner_sdk.aar, and Discord Android installed and signed in. Without these prerequisites the app refuses to report a successful update.</p>
+          <p v-if="presenceError" class="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{{ presenceError }}</p>
+          <div class="mt-3 flex gap-2">
+            <button class="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50" :disabled="presenceBusy || Boolean(activityValidationError)" @click="publishActivity">{{ presenceBusy ? 'Working…' : 'Publish to Discord' }}</button>
+            <button class="rounded-xl border border-border px-4 py-3 text-sm font-semibold disabled:opacity-50" :disabled="presenceBusy || !presenceStatus.published" @click="clearActivity">Clear</button>
+          </div>
         </div>
 
         <div class="space-y-3 rounded-2xl border border-border bg-card p-4">

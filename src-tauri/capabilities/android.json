@@ -22,6 +22,11 @@
       ]
     },
     "android-apps:allow-list-launchable-apps",
-    "android-apps:allow-launch-android-app"
+    "android-apps:allow-launch-android-app",
+    "discord-presence:allow-initialize-discord-presence",
+    "discord-presence:allow-update-discord-presence",
+    "discord-presence:allow-clear-discord-presence",
+    "discord-presence:allow-get-discord-presence-status",
+    "discord-presence:allow-shutdown-discord-presence"
   ]
 }
