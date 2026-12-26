@@ -71,6 +71,38 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
+      - name: Download compact Discord game catalog
+        shell: bash
+        run: |
+          mkdir -p src-tauri/resources
+          curl -fL --retry 3 -o raw-gamelist.json "https://discord.com/api/v10/applications/detectable"
+          node -e '
+            const fs = require("fs");
+            const raw = JSON.parse(fs.readFileSync("raw-gamelist.json", "utf8"));
+            const slim = raw
+              .filter((g) => g && g.id && g.name)
+              .map((g) => ({
+                id: String(g.id),
+                name: g.name,
+                ...(g.icon_hash ? { icon_hash: g.icon_hash } : {}),
+                aliases: Array.isArray(g.aliases) ? g.aliases : [],
+                executables: (Array.isArray(g.executables) ? g.executables : [])
+                  .filter((e) => e && e.name)
+                  .map((e) => ({
+                    is_launcher: Boolean(e.is_launcher),
+                    name: e.name,
+                    os: e.os || "",
+                  })),
+              }));
+            if (slim.length === 0) {
+              console.error("Compact game list is empty");
+              process.exit(1);
+            }
+            fs.writeFileSync("src-tauri/resources/gamelist.json", JSON.stringify(slim));
+            console.log("Wrote", slim.length, "compact games");
+          '
+          rm -f raw-gamelist.json
+
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
