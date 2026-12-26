@@ -40,6 +40,10 @@ Tauri's Android CLI generates the Android Studio project under `src-tauri/gen/an
 
 The `Android APK` GitHub Actions workflow runs on pushes to `feat/android-hybrid-foundation` and on manual dispatch. It uploads the produced APK as the artifact `discord-quest-studio-android-apk`.
 
+## Android installed-app bridge
+
+The app includes a local Tauri Android plugin under `src-tauri/plugins/android-apps`. It uses Android `PackageManager` launcher-intent queries to list launchable applications and starts a selected package using its launch intent. The plugin deliberately avoids `QUERY_ALL_PACKAGES`; Android package visibility is restricted to launcher-capable apps.
+
 ## Current implementation boundaries
 
 The current foundation includes Android UI, local quest records, and the game catalog. Android Rich Presence publishing is intentionally disabled until the official Discord Social SDK Android RPC adapter and SDK binaries are configured. Desktop-only dummy runner behavior remains in the desktop target.
