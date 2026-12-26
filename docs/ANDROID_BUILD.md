@@ -4,7 +4,7 @@
 
 - Node.js 22
 - pnpm 8.15.3
-- Rust stable with Android targets
+- Rust stable with the `aarch64-linux-android` target
 - JDK 17
 - Android SDK Platform 35
 - Android Build Tools 35.0.0
@@ -19,6 +19,10 @@ From the repository root:
 pnpm install
 pnpm android:init
 ```
+
+## Release APK
+
+For a release-mode ARM64 APK, run `pnpm android:build:release`. Android release APK distribution requires signing configuration; without a keystore, use the debug APK for testing and do not distribute it as a production release.
 
 ## Development
 
@@ -38,7 +42,7 @@ Tauri's Android CLI generates the Android Studio project under `src-tauri/gen/an
 
 ## CI artifact
 
-The `Android APK` GitHub Actions workflow runs on pushes to `feat/android-hybrid-foundation` and on manual dispatch. It uploads the produced APK as the artifact `discord-quest-studio-android-apk`.
+The `Android APK (ARM64 Debug)` GitHub Actions workflow builds only `aarch64` to reduce build time and creates an installable debug APK signed with the standard Android debug key. It runs on pushes to `feat/android-hybrid-foundation` and on manual dispatch, then uploads the APK as `discord-quest-studio-android-arm64-debug`.
 
 ## Android installed-app bridge
 

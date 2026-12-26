@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK (ARM64 Debug)
 
 on:
   push:
@@ -59,10 +59,10 @@ jobs:
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.0.12077973" >> "$GITHUB_ENV"
           echo "NDK_HOME=${ANDROID_HOME}/ndk/27.0.12077973" >> "$GITHUB_ENV"
 
-      - name: Install Rust Android targets
+      - name: Install Rust Android target
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android
 
       - name: Cache Rust dependencies
         uses: swatinem/rust-cache@v2
@@ -108,12 +108,12 @@ jobs:
         run: pnpm tauri android init --ci --skip-targets-install
 
       - name: Build APK
-        run: pnpm tauri android build --apk
+        run: pnpm android:build
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: discord-quest-studio-android-apk
+          name: discord-quest-studio-android-arm64-debug
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14

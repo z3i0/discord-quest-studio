@@ -18,7 +18,8 @@
     "tauri:dev": "tauri dev",
     "android:init": "tauri android init --ci --skip-targets-install",
     "android:dev": "tauri android dev",
-    "android:build": "tauri android build --apk"
+    "android:build": "tauri android build --apk --debug --target aarch64",
+    "android:build:release": "tauri android build --apk --target aarch64"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
