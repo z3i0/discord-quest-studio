@@ -134,23 +134,8 @@ async function refreshCatalog() {
   }
 }
 
-function createQuest() {
-  const title = questTitle.value.trim();
-  if (!title) return;
-
-  quests.value.unshift({
-    id: nanoid(),
-    title,
-    game: questGame.value.trim(),
-    type: questType.value,
-    requiredMinutes: Math.max(0, Number(questRequiredMinutes.value) || 0),
-    recordedMinutes: 0,
-    expiresAt: questExpiresAt.value,
-    notes: questNotes.value.trim(),
-    claimed: false,
-    createdAt: new Date().toISOString(),
-  });
-
+function resetQuestForm() {
+  editingQuestId.value = null;
   questTitle.value = '';
   questGame.value = '';
   questType.value = 'Play';
@@ -158,6 +143,45 @@ function createQuest() {
   questExpiresAt.value = '';
   questNotes.value = '';
   questFormOpen.value = false;
+}
+
+function editQuest(quest: QuestRecord) {
+  editingQuestId.value = quest.id;
+  questTitle.value = quest.title;
+  questGame.value = quest.game;
+  questType.value = quest.type;
+  questRequiredMinutes.value = quest.requiredMinutes;
+  questExpiresAt.value = quest.expiresAt;
+  questNotes.value = quest.notes;
+  questFormOpen.value = true;
+}
+
+function createQuest() {
+  const title = questTitle.value.trim();
+  if (!title) return;
+  const existing = editingQuestId.value ? quests.value.find((quest) => quest.id === editingQuestId.value) : null;
+  if (existing) {
+    existing.title = title;
+    existing.game = questGame.value.trim();
+    existing.type = questType.value;
+    existing.requiredMinutes = Math.max(0, Number(questRequiredMinutes.value) || 0);
+    existing.expiresAt = questExpiresAt.value;
+    existing.notes = questNotes.value.trim();
+  } else {
+    quests.value.unshift({
+      id: nanoid(),
+      title,
+      game: questGame.value.trim(),
+      type: questType.value,
+      requiredMinutes: Math.max(0, Number(questRequiredMinutes.value) || 0),
+      recordedMinutes: 0,
+      expiresAt: questExpiresAt.value,
+      notes: questNotes.value.trim(),
+      claimed: false,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  resetQuestForm();
 }
 
 function recordMinutes(quest: QuestRecord, minutes: number) {
@@ -313,8 +337,8 @@ onMounted(() => {
             <textarea v-model="questNotes" rows="2" maxlength="1000" placeholder="Requirements, reward, or reminders..." class="w-full resize-y rounded-xl border border-border bg-background px-3 py-3 text-sm" />
           </label>
           <div class="flex gap-2">
-            <button type="submit" class="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground">Save quest</button>
-            <button type="button" class="rounded-xl border border-border px-4 py-3 text-sm" @click="questFormOpen = false">Cancel</button>
+            <button type="submit" class="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground">{{ editingQuestId ? "Update quest" : "Save quest" }}</button>
+            <button type="button" class="rounded-xl border border-border px-4 py-3 text-sm" @click="resetQuestForm">Cancel</button>
           </div>
         </form>
 
@@ -343,6 +367,7 @@ onMounted(() => {
           <div class="flex flex-wrap gap-2">
             <button class="rounded-lg border border-border px-3 py-2 text-xs font-semibold" @click="recordMinutes(quest, 5)">+5 min</button>
             <button class="rounded-lg border border-border px-3 py-2 text-xs font-semibold" @click="recordMinutes(quest, 15)">+15 min</button>
+            <button class="rounded-lg border border-border px-3 py-2 text-xs font-semibold" @click="editQuest(quest)">Edit</button>
             <button class="rounded-lg border border-border px-3 py-2 text-xs font-semibold" @click="quest.claimed = true">Archive</button>
           </div>
           <p class="text-[11px] leading-4 text-amber-600">Local record only. Discord remains the source of truth for Quest progress and rewards.</p>
