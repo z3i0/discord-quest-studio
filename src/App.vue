@@ -7,6 +7,11 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Pages, useGlobalState } from '@/composables/app-state';
 import { useAppUpdater } from '@/composables/app-updater';
 import HomeView from '@/pages/HomeView.vue';
+import MobileApp from '@/mobile/MobileApp.vue';
+
+// The Android WebView user agent is a reliable runtime discriminator here;
+// desktop builds continue to use the original layout and pages.
+const isAndroidRuntime = /Android/i.test(navigator.userAgent);
 
 const ActivityStudioView = defineAsyncComponent(() => import('@/pages/ActivityStudioView.vue'));
 const Playground = defineAsyncComponent(() => import('@/pages/Playground.vue'));
@@ -28,6 +33,7 @@ watch(
 let startupUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(() => {
+  if (isAndroidRuntime) return;
   startupUpdateTimer = setTimeout(() => {
     void loadCurrentVersion();
     if (settings.value.autoCheckUpdates) {
@@ -45,7 +51,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <TooltipProvider>
+  <MobileApp v-if="isAndroidRuntime" />
+  <TooltipProvider v-else>
     <MainLayout>
       <HomeView v-show="page === Pages.HOME" />
       <ActivityStudioView

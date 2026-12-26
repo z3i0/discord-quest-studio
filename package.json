@@ -15,7 +15,10 @@
     "build:runner:darwin": "cd ./src-darwin && cargo build --release && cd ..",
     "copy:runner:darwin": "cp ./src-darwin/target/release/src-darwin ./src-tauri/resources/src-darwin",
     "sync:runner": "node scripts/sync-runner.mjs",
-    "tauri:dev": "tauri dev"
+    "tauri:dev": "tauri dev",
+    "android:init": "tauri android init --ci --skip-targets-install",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build --apk"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
