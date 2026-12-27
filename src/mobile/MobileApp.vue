@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useStorage } from '@vueuse/core';
 import { invoke } from '@tauri-apps/api/core';
 import { nanoid } from 'nanoid';
-import { BUILT_IN_MOBILE_TEMPLATES, DEFAULT_MOBILE_ACTIVITY, cloneMobileActivity, validateMobileActivity, type MobileActivityConfig, type MobileActivityTemplate } from './activity-templates';
+import { BUILT_IN_MOBILE_TEMPLATES, DEFAULT_MOBILE_ACTIVITY, cloneMobileActivity, normalizeDiscordApplicationId, validateMobileActivity, type MobileActivityConfig, type MobileActivityTemplate } from './activity-templates';
 import {
   ActivityIcon,
   ClockIcon,
@@ -82,14 +82,6 @@ const installedAppsError = ref('');
 const presenceBusy = ref(false);
 const presenceError = ref('');
 const presenceStatus = ref({ available: false, initialized: false, published: false, message: 'Checking Discord Social SDK…' });
-const filteredInstalledApps = computed(() => {
-  const query = catalogQuery.value.trim().toLowerCase();
-  if (!query) return installedApps.value;
-  return installedApps.value.filter((app) =>
-    app.appName.toLowerCase().includes(query) || app.packageName.toLowerCase().includes(query),
-  );
-});
-
 const platformLabel = ref('Android');
 const storageLabel = ref('Local app storage');
 
@@ -332,7 +324,15 @@ async function refreshPresenceStatus() {
   }
 }
 
+function normalizeApplicationIdInput(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const normalized = normalizeDiscordApplicationId(input.value);
+  if (input.value !== normalized) input.value = normalized;
+  activityDraft.value.appId = normalized;
+}
+
 async function publishActivity() {
+  activityDraft.value.appId = normalizeDiscordApplicationId(activityDraft.value.appId);
   if (activityValidationError.value) {
     presenceError.value = activityValidationError.value;
     return;
@@ -565,13 +565,13 @@ onMounted(() => {
           </div>
           <p v-if="installedAppsError" class="rounded-lg border border-destructive/30 p-3 text-xs text-destructive">{{ installedAppsError }}</p>
           <div v-if="installedAppsBusy && !installedApps.length" class="py-5 text-center text-xs text-muted-foreground">Scanning installed applications…</div>
-          <div v-else-if="filteredInstalledApps.length" class="max-h-80 space-y-2 overflow-y-auto">
-            <div v-for="app in filteredInstalledApps" :key="app.packageName" class="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
+          <div v-else-if="installedApps.length" class="max-h-80 space-y-2 overflow-y-auto">
+            <div v-for="app in installedApps" :key="app.packageName" class="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
               <div class="min-w-0"><p class="truncate text-sm font-semibold">{{ app.appName }}</p><p class="mt-1 truncate font-mono text-[10px] text-muted-foreground">{{ app.packageName }}</p></div>
               <button class="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" @click="launchInstalledApp(app)">Open</button>
             </div>
           </div>
-          <p v-else class="py-3 text-center text-xs text-muted-foreground">No launchable applications matched this search.</p>
+          <p v-else class="py-3 text-center text-xs text-muted-foreground">No launchable applications were found on this device.</p>
         </div>
         <div class="space-y-2">
           <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Discord verified game catalog</p>
@@ -660,7 +660,7 @@ onMounted(() => {
 
         <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
           <p class="font-semibold">General</p>
-          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Discord Application ID</span><input v-model="activityDraft.appId" inputmode="numeric" maxlength="22" placeholder="15–22 digit Application ID" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
+          <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Discord Application ID</span><input :value="activityDraft.appId" @input="normalizeApplicationIdInput" inputmode="numeric" maxlength="22" placeholder="15–22 digit Application ID" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
           <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Application name</span><input v-model="activityDraft.displayName" maxlength="128" placeholder="Game or application name" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
           <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Activity type</span><select v-model.number="activityDraft.activityKind" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm"><option :value="0">Playing</option><option :value="2">Listening</option><option :value="3">Watching</option><option :value="5">Competing</option></select></label>
           <label class="block space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Details</span><input v-model="activityDraft.details" maxlength="128" placeholder="What are you doing?" class="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm" /></label>
