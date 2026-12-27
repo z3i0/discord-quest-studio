@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::{fs, path::PathBuf};
-use tauri::{path::BaseDirectory, AppHandle, Manager};
+use tauri::{AppHandle, Manager};
 
 #[path = "catalog.rs"]
 mod catalog;
@@ -64,13 +64,10 @@ async fn init_gamelist(handle: AppHandle) -> Result<CatalogLoadResult, String> {
         }
     }
 
-    let bundled = handle
-        .path()
-        .resolve("resources/gamelist.json", BaseDirectory::Resource)
-        .map_err(|error| format!("Unable to resolve bundled game catalog: {error}"))?;
-    let raw = fs::read_to_string(&bundled)
-        .map_err(|error| format!("Unable to read bundled game catalog: {error}"))?;
-    let games = catalog::parse_compact_games(&raw)?;
+    // Embed the catalog at compile time so Android does not depend on a
+    // resource-directory layout that differs between desktop bundles and APKs.
+    const BUNDLED_GAME_CATALOG: &str = include_str!("../resources/gamelist.json");
+    let games = catalog::parse_compact_games(BUNDLED_GAME_CATALOG)?;
     let count = catalog::replace_catalog(games);
     Ok(CatalogLoadResult {
         count,
