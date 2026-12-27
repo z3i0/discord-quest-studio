@@ -80,6 +80,8 @@ const catalogBusy = ref(false);
 const installedApps = ref<InstalledAndroidApp[]>([]);
 const installedAppsBusy = ref(false);
 const installedAppsError = ref('');
+const discordAppInstalled = computed(() => installedApps.value.some((app) => app.packageName === 'com.discord'));
+const questGuideError = ref('');
 const presenceBusy = ref(false);
 const presenceError = ref('');
 const presenceStatus = ref({ available: false, initialized: false, published: false, message: 'Checking Discord Social SDK…' });
@@ -132,6 +134,15 @@ async function launchInstalledApp(app: InstalledAndroidApp) {
     await invoke('plugin:android-apps|launch_android_app', { packageName: app.packageName });
   } catch (error) {
     installedAppsError.value = error instanceof Error ? error.message : String(error);
+  }
+}
+
+async function openDiscordForQuests() {
+  questGuideError.value = '';
+  try {
+    await invoke('plugin:android-apps|launch_android_app', { packageName: 'com.discord' });
+  } catch (error) {
+    questGuideError.value = error instanceof Error ? error.message : String(error);
   }
 }
 
@@ -469,6 +480,49 @@ onMounted(() => {
       </section>
 
       <section v-else-if="activeTab === 'quests'" class="space-y-5">
+        <div class="rounded-2xl border border-primary/30 bg-primary/5 p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Official mobile flow</p>
+              <h3 class="mt-1 text-lg font-bold">Complete eligible Quests in Discord</h3>
+            </div>
+            <span class="rounded-full border border-primary/20 px-2.5 py-1 text-[10px] font-semibold text-primary">Phone only</span>
+          </div>
+          <p class="mt-2 text-sm leading-6 text-muted-foreground">Discord controls acceptance, verified progress, and rewards. Quest Studio cannot mark a Quest complete or read private Quest progress. Mobile Quest support is in beta and only works for selected Quest cards.</p>
+          <button class="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50" :disabled="!discordAppInstalled" @click="openDiscordForQuests">
+            {{ discordAppInstalled ? 'Open Discord Quests' : 'Discord app not detected' }}
+          </button>
+          <p v-if="!discordAppInstalled" class="mt-2 text-xs text-muted-foreground">Install the official Discord Android app and refresh the Games tab before trying again.</p>
+          <p v-if="questGuideError" class="mt-2 rounded-lg border border-destructive/30 p-2 text-xs text-destructive">{{ questGuideError }}</p>
+          <p class="mt-2 text-xs text-muted-foreground">In Discord, open You → Quests, accept a Quest that is available on mobile, then complete its displayed instructions. You can claim eligible rewards from Quest Home.</p>
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Mobile compatibility</p>
+            <h3 class="mt-1 font-semibold">Which Quests can work without a computer?</h3>
+          </div>
+          <div class="space-y-3 text-sm">
+            <div class="rounded-xl border border-border p-3">
+              <div class="flex items-center justify-between gap-2"><p class="font-semibold">Selected mobile Quests</p><span class="text-[10px] font-semibold text-emerald-600">Supported by Discord Beta</span></div>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">Accept and track these only when the Quest is visible in the Discord mobile Quest tab and its card provides the mobile flow.</p>
+            </div>
+            <div class="rounded-xl border border-border p-3">
+              <div class="flex items-center justify-between gap-2"><p class="font-semibold">Publisher-verified game actions</p><span class="text-[10px] font-semibold text-amber-600">Quest-dependent</span></div>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">May work with a supported mobile game when the Quest asks for a specific in-game action and the publisher links your account and reports completion. Sync can take up to 36 hours.</p>
+            </div>
+            <div class="rounded-xl border border-border p-3">
+              <div class="flex items-center justify-between gap-2"><p class="font-semibold">Playtime, streaming, and Cloud Play</p><span class="text-[10px] font-semibold text-destructive">Desktop required</span></div>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">Discord's current instructions require the desktop app to track playtime, stream a game, or complete Cloud Play Quests. This app cannot replace that verification.</p>
+            </div>
+            <div class="rounded-xl border border-border p-3">
+              <div class="flex items-center justify-between gap-2"><p class="font-semibold">Video Quests</p><span class="text-[10px] font-semibold text-amber-600">Check Quest card</span></div>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">Discord documents watching in its desktop app or browser client. Do not assume the mobile app supports a particular Video Quest unless Discord shows that option on its Quest card.</p>
+            </div>
+          </div>
+          <p class="text-[11px] leading-4 text-muted-foreground">Compatibility follows Discord's published Quest FAQ. Availability can vary by Quest, account, region, and experiment eligibility.</p>
+        </div>
+
         <div class="flex items-end justify-between gap-3">
           <div>
             <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Quest tracker</p>
