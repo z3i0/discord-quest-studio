@@ -679,6 +679,7 @@ onMounted(() => {
             <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold" :class="presenceStatus.published ? 'bg-emerald-500/10 text-emerald-600' : presenceStatus.available ? 'bg-sky-500/10 text-sky-600' : 'bg-amber-500/10 text-amber-600'">{{ presenceStatus.published ? 'Published' : presenceStatus.available ? 'Available' : 'Not configured' }}</span>
           </div>
           <p class="mt-3 text-xs leading-5 text-muted-foreground">Publishing requires your own Discord Application ID with Social SDK enabled, the official discord_partner_sdk.aar, and Discord Android installed and signed in. Without these prerequisites the app refuses to report a successful update.</p>
+          <p class="mt-2 text-xs leading-5 text-amber-600">Rich Presence only changes the activity shown on your Discord profile. It does not accept, track, complete, or claim Discord Quests.</p>
           <p v-if="presenceError" class="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{{ presenceError }}</p>
           <div class="mt-3 flex gap-2">
             <button class="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50" :disabled="presenceBusy" @click="publishActivity">{{ presenceBusy ? 'Working…' : 'Publish to Discord' }}</button>
