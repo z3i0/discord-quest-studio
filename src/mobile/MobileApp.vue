@@ -60,6 +60,7 @@ const allTemplates = computed(() => [...userTemplates.value, ...BUILT_IN_MOBILE_
 const templateName = ref('');
 const templateDescription = ref('');
 const activityValidationError = computed(() => validateMobileActivity(activityDraft.value));
+const activityValidationAttempted = ref(false);
 const editingQuestId = ref<string | null>(null);
 
 const questFormOpen = ref(false);
@@ -332,9 +333,10 @@ function normalizeApplicationIdInput(event: Event) {
 }
 
 async function publishActivity() {
+  activityValidationAttempted.value = true;
   activityDraft.value.appId = normalizeDiscordApplicationId(activityDraft.value.appId);
   if (activityValidationError.value) {
-    presenceError.value = activityValidationError.value;
+    presenceError.value = '';
     return;
   }
   presenceBusy.value = true;
@@ -625,7 +627,7 @@ onMounted(() => {
           <p class="mt-3 text-xs leading-5 text-muted-foreground">Publishing requires your own Discord Application ID with Social SDK enabled, the official discord_partner_sdk.aar, and Discord Android installed and signed in. Without these prerequisites the app refuses to report a successful update.</p>
           <p v-if="presenceError" class="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{{ presenceError }}</p>
           <div class="mt-3 flex gap-2">
-            <button class="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50" :disabled="presenceBusy || Boolean(activityValidationError)" @click="publishActivity">{{ presenceBusy ? 'Working…' : 'Publish to Discord' }}</button>
+            <button class="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50" :disabled="presenceBusy" @click="publishActivity">{{ presenceBusy ? 'Working…' : 'Publish to Discord' }}</button>
             <button class="rounded-xl border border-border px-4 py-3 text-sm font-semibold disabled:opacity-50" :disabled="presenceBusy || !presenceStatus.published" @click="clearActivity">Clear</button>
           </div>
         </div>
@@ -713,7 +715,8 @@ onMounted(() => {
           <button v-if="activityDraft.buttons.length < 2" class="w-full rounded-xl border border-border px-4 py-3 text-sm font-semibold" @click="activityDraft.buttons.push({ label: '', url: '' })">Add activity button</button>
         </div>
 
-        <p v-if="activityValidationError" class="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{{ activityValidationError }}</p>
+        <p v-if="activityValidationAttempted && activityValidationError" class="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{{ activityValidationError }}</p>
+        <p v-else-if="activityValidationError" class="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground">Add your Discord Application ID (15–22 digits) and complete the required fields before publishing.</p>
         <div class="rounded-2xl border border-border bg-card p-4">
           <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Local preview · Draft only</p>
           <p class="mt-3 text-sm font-semibold">{{ activityDraft.displayName || 'Your application name' }}</p>
