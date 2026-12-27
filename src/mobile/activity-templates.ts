@@ -185,8 +185,17 @@ export const BUILT_IN_MOBILE_TEMPLATES: MobileActivityTemplate[] = [
   },
 ];
 
+export function normalizeDiscordApplicationId(value: string): string {
+  return value
+    .trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[０-９]/g, (digit) => String(digit.charCodeAt(0) - 0xff10))
+    .replace(/[\s\u200b-\u200f\u2060\ufeff]/g, '');
+}
+
 export function validateMobileActivity(config: MobileActivityConfig): string | null {
-  if (!/^\d{15,22}$/.test(config.appId.trim())) {
+  if (!/^\d{15,22}$/.test(normalizeDiscordApplicationId(config.appId))) {
     return 'Application ID must contain 15–22 digits.';
   }
   if (!config.details.trim() && !config.state.trim()) {
