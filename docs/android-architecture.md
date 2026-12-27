@@ -22,6 +22,9 @@ The desktop Discord SDK and desktop-only Tauri plugins are target-specific Cargo
 - Quest create, archive, restore, delete, and manually recorded minutes.
 - Explicit notice that local quest records are not Discord-verified progress.
 - Existing game catalog parsing, bundled cache loading, online refresh, and search.
+- Android PackageManager discovery and launching of installed Android apps.
+- Official Discord app handoff from the Quest screen, with the Discord package declared for Android package visibility.
+- A mobile Quest compatibility guide based on Discord's published Quest requirements.
 - Mobile activity draft editor stored locally.
 - Accurate Rich Presence state: publishing remains disabled until the official native SDK adapter exists.
 - Android platform and storage diagnostics.
@@ -30,10 +33,9 @@ The desktop Discord SDK and desktop-only Tauri plugins are target-specific Cargo
 ## Not yet implemented
 
 1. Configure the official Discord Social SDK Android RPC integration by placing the developer-portal AAR at `src-tauri/plugins/discord-presence/android/libs/discord_partner_sdk.aar` and using an Application ID that has Social SDK enabled. The native Kotlin/JNI/C++ bridge is implemented; live publishing still requires that external SDK binary and physical-device verification.
-2. Android PackageManager discovery and launching of installed Android games.
-3. Secure QR pairing and authenticated WebSocket transport.
-4. Desktop Companion remote command API and mobile remote controls.
-5. Real-device verification of Android package visibility and app launching.
+2. Secure QR pairing and authenticated WebSocket transport.
+3. Desktop Companion remote command API and mobile remote controls.
+4. Real-device verification of Discord handoff and package launching.
 
 These are explicitly not represented as completed or simulated.
 
@@ -45,7 +47,7 @@ The official SDK binary distribution and an application-controlled Discord Appli
 
 ## Quest compatibility
 
-Quest records on Android are personal tracking data only. Discord remains the source of truth for accepted Quest state, verified progress, and rewards. The app must never claim local time records are verified Quest completion.
+Quest records on Android are personal tracking data only. Discord remains the source of truth for accepted Quest state, verified progress, and rewards. The app must never claim local time records are verified Quest completion. The Quest screen can launch the official Discord Android app and explains that mobile acceptance/tracking is a beta limited to selected Quest cards. Playtime tracking, game streaming, and Cloud Play instructions require Discord Desktop; publisher-reported game actions are quest- and game-dependent. Video Quests are documented for the desktop app or browser client. See [Mobile Quest Compatibility](MOBILE_QUEST_COMPATIBILITY.md).
 
 ## Desktop preservation
 
